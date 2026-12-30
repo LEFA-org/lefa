@@ -4,7 +4,8 @@ import type { Context, Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { startSession } from '../lib/auth';
 import { suspensionOf } from '../lib/moderation';
-import { googleAuthUrl, googleConfigured, googleProfile, googleUser } from '../lib/google';
+import { googleAuthUrl, googleConfigured, googleProfile, googleUser, SignupRefused } from '../lib/google';
+import { siteOf } from '../lib/service-phase';
 import { eq } from 'drizzle-orm';
 import { profiles } from '@lefa/db';
 import { db } from '../lib/db';
@@ -14,8 +15,9 @@ import { redact } from '@api/lib/env';
 const STATE = 'lefa_oauth';
 const COOKIE_PATH = '/api/auth/google';
 
-/** 돌아올 주소 — APP_URL이 있으면 그것, 없으면 브라우저가 본 주소 (Vite · server.mjs 프록시가 x-forwarded-host로 알려 준다) */
-const origin = (c: Context) => process.env.APP_URL ?? `${c.req.header('x-forwarded-proto') ?? 'http'}://${c.req.header('x-forwarded-host') ?? c.req.header('host')}`;
+/** 돌아올 주소 — 들어온 사이트의 것 (state 쿠키가 host-only라 같은 호스트로 돌아와야 한다): beta면 BETA_URL, 아니면 APP_URL, 없으면 브라우저가 본 주소 (Vite · server.mjs 프록시가 x-forwarded-host로 알려 준다) */
+const origin = (c: Context) => ((siteOf(c.req.raw.headers) === 'beta' && process.env.BETA_URL) || process.env.APP_URL)?.replace(/\/$/, '')
+  ?? `${c.req.header('x-forwarded-proto') ?? 'http'}://${c.req.header('x-forwarded-host') ?? c.req.header('host')}`;
 const back = (next: string, error: string) => `/login?error=${error}${next !== '/explore' ? `&next=${encodeURIComponent(next)}` : ''}`;
 
 export function googleRoutes(app: Hono) {
@@ -42,6 +44,7 @@ export function googleRoutes(app: Hono) {
       const [pf] = await db.select({ asked: profiles.interestsAskedAt }).from(profiles).where(eq(profiles.userId, userId));
       return c.redirect(pf && !pf.asked ? `/welcome?next=${encodeURIComponent(safeNext(next))}` : safeNext(next));
     } catch (e) {
+      if (e instanceof SignupRefused) return c.redirect(back(safeNext(next), e.reason === 'closed' ? 'signup_closed' : 'invite_only'));
       console.error(redact(`[google] ${e instanceof Error ? e.stack ?? e.message : String(e)}`));
       return c.redirect(back(safeNext(next), 'google_failed'));
     }

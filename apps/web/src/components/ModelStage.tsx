@@ -24,7 +24,7 @@ export type StageMode = 'rotate' | 'comment';
 export type ReplyTarget = { commentId: string; number: number | null; author: string };
 export type StageApi = { openPin: (n: number) => void; startComment: (reply?: ReplyTarget) => void; setMode: (m: StageMode) => void };
 type Props = {
-  revisionId: string; target: { kind: 'post' | 'project'; id: string }; pins: StagePin[]; pin?: number; signedIn: boolean; canAnnotate: boolean;
+  revisionId: string; /** 3D 파일을 읽는 주소. 없으면 revision 경로 (승인본은 /api/public/files/…/model) */ base?: string; target: { kind: 'post' | 'project'; id: string }; pins: StagePin[]; pin?: number; signedIn: boolean; canAnnotate: boolean;
   /** 3D 댓글은 프로젝트에 모인다 — 게시물의 3D 화면이면 그 게시물(출처)과 프로젝트 이름 (댓글 칸에 어디에 달리는지 적는다) */
   origin?: { postId: string; projectTitle: string } | null;
   outdated?: { latestHref: string } | null; height?: number | string; initialPose?: string;
@@ -79,7 +79,7 @@ const decodeView = (s?: string): CameraState | null => {
 /** 댓글을 달 자리: 부품 하나, 또는 부품 id가 없는 모델의 표면 점 */
 type Spot = { kind: 'part'; hit: Hit } | { kind: 'surface'; point: Vec3 };
 
-export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, canAnnotate: canAnnotateProp, outdated, initialPose, step, hotIds, ownerProjectId, initialShot, poster, onExit, api, onPinOpen, replies, isCurrent, initialView, defaultView, startInComment, initialPart, autoRotate, rotateSpeed = 'medium', background = 'studio_light', edges: ownerEdges }: Props) {
+export function ModelStage({ revisionId, base: baseProp, target, origin, pins, pin, signedIn, canAnnotate: canAnnotateProp, outdated, initialPose, step, hotIds, ownerProjectId, initialShot, poster, onExit, api, onPinOpen, replies, isCurrent, initialView, defaultView, startInComment, initialPart, autoRotate, rotateSpeed = 'medium', background = 'studio_light', edges: ownerEdges }: Props) {
   const readOnly = step !== undefined;
   const canAnnotate = canAnnotateProp && !readOnly;
   const host = useRef<HTMLDivElement>(null);
@@ -114,7 +114,7 @@ export function ModelStage({ revisionId, target, origin, pins, pin, signedIn, ca
   const spin = useCallback((on: boolean) => { if (viewer.current) viewer.current.autoRotate = on; setSpinning(on); }, []);
   const { toast } = useToast(); const t = useT();
   const prompt = useLoginPrompt();
-  const base = `/api/revisions/${revisionId}`;
+  const base = baseProp ?? `/api/revisions/${revisionId}`;
   // 테두리 (Edges · VE01 · VE02): 이 기기에서 고른 단계 → 주인 기본값 → 얇게. 아주 큰 모델은 처음에 끄고 "Turn on anyway"를 보여 준다
   const edgeChoice = useEdgeChoice(ownerEdges);
   const [heavy, setHeavy] = useState(false); const [forced, setForced] = useState(false);

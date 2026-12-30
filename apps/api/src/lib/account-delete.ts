@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { db } from './db';
 import { NO_PASSWORD } from './google';
+import { forgetPublications } from './publication-write';
 import { remove } from './storage';
 
 /** 결제가 끝나 진행 중인 주문 — 이게 있으면 탈퇴할 수 없다 (배송 · 환불을 마쳐야 한다) */
@@ -103,6 +104,10 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
     await tx.execute(sql`delete from follows where follower_id = ${userId} or followee_id = ${userId}`);
     await tx.execute(sql`delete from blocks where blocker_id = ${userId} or blocked_id = ${userId}`);
     await tx.execute(sql`delete from auth_failures where lower(email) = (select lower(email) from users where id = ${userId})`);
+
+    // CBT · OBT (0080): 공개 승인 기록(사본은 아래 media와 함께) · 참여 권한 (이 메일에 남긴 초대 포함 — 메일을 풀기 전에)
+    await forgetPublications(tx, userId);
+    await tx.execute(sql`delete from cbt_access where user_id = ${userId} or email_key = (select lower(trim(email)) from users where id = ${userId})`);
 
     // 프로필은 이름만 남은 빈 껍데기 (남은 댓글 · 알림의 이름이 "Deleted account")
     await tx.execute(sql`update profiles set display_name = ${DELETED_NAME}, handle = null, bio = '', location = '', links = '[]'::jsonb,

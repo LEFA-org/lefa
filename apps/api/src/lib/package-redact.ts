@@ -1,5 +1,7 @@
-// 3D 패키지 파일에서 받는 사람에게 필요 없는 것을 지운다 (routes/revision-files). 모양 · 단계 · 서브모델 묶음은 그대로라 뷰어는 똑같이 돈다.
+// 3D 패키지 파일에서 받는 사람에게 필요 없는 것을 지운다 (routes/revision-files · routes/public-files). 모양 · 단계 · 서브모델 묶음은 그대로라 뷰어는 똑같이 돈다.
 /* eslint-disable @typescript-eslint/no-explicit-any -- 저장된 JSON을 고쳐 다시 보낸다 */
+import { glbJsonEnd } from './media-scene/approach';
+import { read, stream } from './storage';
 
 /** 부품 목록을 숨긴 작품의 parts.json: 이름 · 번호 · 색 이름 · 작가가 적은 서브모델 이름을 지운다 */
 export function withoutPartsInfo(file: any): any {
@@ -42,4 +44,23 @@ export function unnamedGlbHead(head: Uint8Array, rootsOnly = false): Uint8Array 
   next.setUint32(8, view.getUint32(8, true) - head.length + out.length, true);
   next.setUint32(12, length, true);
   return out;
+}
+
+/** model.glb에서 이름(rootsOnly면 작품 이름만, 아니면 부품 번호까지)을 뺀 응답 몸. 머리와 JSON 청크만 읽어 고치고 나머지는 저장소에서 흘려보낸다. 읽지 못하는 파일이면 null (그대로 내보내지 않는다) */
+export async function unnamedGlb(key: string, size: number, rootsOnly: boolean): Promise<{ body: ReadableStream<Uint8Array>; size: number } | null> {
+  const start = await read(key, { start: 0, end: 19 });
+  const end = start.length === 20 ? glbJsonEnd(start) : null;
+  if (end === null || end > size) return null;
+  const head = unnamedGlbHead(await read(key, { start: 0, end: end - 1 }), rootsOnly);
+  if (!head) return null;
+  const rest = size > end ? (await stream(key, { start: end, end: size - 1 })).getReader() : null;
+  const total = head.length + size - end;
+  const joined = new ReadableStream<Uint8Array>({
+    start(c) { c.enqueue(head); if (!rest) c.close(); },
+    async pull(c) { if (!rest) return; const { done, value } = await rest.read(); if (done) c.close(); else c.enqueue(value); },
+    cancel: (reason) => rest?.cancel(reason),
+  });
+  // Workers는 길이를 아는 스트림이어야 content-length를 보낸다 (받는 동안의 퍼센트 표시). Node에는 없다
+  const Fixed = (globalThis as { FixedLengthStream?: new (n: number) => TransformStream<Uint8Array, Uint8Array> }).FixedLengthStream;
+  return { body: Fixed ? joined.pipeThrough(new Fixed(total)) : joined, size: total };
 }

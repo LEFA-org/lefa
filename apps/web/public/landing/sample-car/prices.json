@@ -1,0 +1,11 @@
+{
+  "currency": "KRW",
+  "source": "bricklink",
+  "total": 5378,
+  "pricedKinds": 31,
+  "kinds": 32,
+  "unknownKinds": 1,
+  "unknownPieces": 2,
+  "asOf": "2026-12-30T12:55:00Z",
+  "fx": { "rate": 1331.27, "date": "2026-12-29", "from": "ecb" }
+}

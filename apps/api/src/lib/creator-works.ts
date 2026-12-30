@@ -60,7 +60,7 @@ export async function shownCreator(viewerId: string | null, ownerId: string, han
   const mine = viewerId === ownerId;
   // 바깥 별칭은 me — creatorJson의 안쪽 별칭 p와 겹치지 않게
   const by = handle === undefined ? sql`true` : handle.startsWith('~') ? sql`me.user_id::text = ${handle.slice(1)}` : sql`lower(me.handle) = lower(${handle})`;
-  const gate = mine ? sql`true` : sql`not ${suspended(sql`me.user_id`)} and ${viewerId ? sql`not ${blockedBetween(viewerId, sql`me.user_id`)}` : sql`true`}`;
+  const gate = mine ? sql`true` : sql`not me.public_hold and not ${suspended(sql`me.user_id`)} and ${viewerId ? sql`not ${blockedBetween(viewerId, sql`me.user_id`)}` : sql`true`}`;
   const [r] = await db.execute(sql`select ${creatorJson(sql`me.user_id`)} as creator, me.bio from profiles me where me.user_id = ${ownerId} and ${by} and ${gate}`) as unknown as { creator: Parameters<typeof toCreator>[0]; bio: string }[];
   return r ? { ...toCreator(r.creator), bio: r.bio } : null;
 }

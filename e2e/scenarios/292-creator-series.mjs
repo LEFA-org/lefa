@@ -62,7 +62,9 @@ export default {
       await owner.getByLabel('Introduction', { exact: true }).fill('Animals you wind up.');
       await owner.getByRole('button', { name: 'Edit characters' }).click();
       const chars = owner.getByRole('dialog', { name: 'Characters' });
-      await chars.getByLabel('Name').fill('Mora'); await chars.getByLabel('Description').fill('Keeper'); await chars.getByRole('button', { name: 'Done' }).click();
+      // 대화상자는 다음 프레임에 첫 칸으로 초점을 옮긴다 — 늦게 오면 Description에 쓰던 글이 Name으로 들어간다 (간헐 'Mora' 대기 시간 초과)
+      await chars.getByLabel('Name').and(owner.locator(':focus')).waitFor();
+      await chars.getByLabel('Name').fill('Mora'); await chars.getByLabel('Description').fill('Keeper');await chars.getByRole('button', { name: 'Done' }).click();
       await addAllWorks(owner);
       await owner.getByRole('listitem', { name: 'E2E hidden work' }).getByText('This work isn’t public.').waitFor(); // 앞 시나리오의 비공개 작품도 목록에 있을 수 있다
       const skipped = await owner.getByText('This work isn’t public.').count();

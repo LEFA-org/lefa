@@ -5,9 +5,9 @@ import { toneFor, type CreatorRef, type MediaRef } from '../view';
 
 // 자주 쓰는 SQL 조각. jsonb로 묶어서 한 번에 받아 오고, 여기서 화면 모양으로 바꾼다
 
-/** 사용자 하나를 jsonb로 (alias.user_id 같은 컬럼을 넣는다) */
+/** 사용자 하나를 jsonb로 (alias.user_id 같은 컬럼을 넣는다). 공개 보류한 프로필의 사진은 파일이 닫혀 있으니(lib/media-access) 주소를 내지 않는다 — 기본 아바타가 보인다 */
 export const creatorJson = (userIdCol: SQL) => sql`(select jsonb_build_object('id', p.user_id, 'handle', p.handle, 'displayName', p.display_name,
-  'avatarKey', (select storage_key from media where id = p.avatar_media_id), 'founding', ${foundingBadgeSql(sql`p.user_id`)}) from profiles p where p.user_id = ${userIdCol})`;
+  'avatarKey', (select storage_key from media where id = p.avatar_media_id and not p.public_hold), 'founding', ${foundingBadgeSql(sql`p.user_id`)}) from profiles p where p.user_id = ${userIdCol})`;
 
 export const mediaJson = (mediaIdCol: SQL) => sql`(select jsonb_build_object('id', m.id, 'key', m.storage_key, 'width', m.width, 'height', m.height, 'kind', m.kind, 'credit', m.credit, 'durationS', m.duration_s,
   'posterKey', (select mp.storage_key from media mp where mp.id = m.poster_media_id)) from media m where m.id = ${mediaIdCol})`;

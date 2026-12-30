@@ -33,7 +33,9 @@ const snapshot = (): Snapshot => ({ path: safePage(window.location.pathname), st
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
   const t = useT(); const { pathname } = useLocation();
-  const { viewer } = useRoot(); const who = viewer?.id ?? '';
+  const { viewer, phase, access } = useRoot(); const who = viewer?.id ?? '';
+  // 참여자 전용 단계의 비참여자는 보낼 수 없다 (lib/gate) — 떠 있는 단추를 두지 않는다
+  const blocked = (phase === 'CBT' || phase === 'CLOSED') && access !== 'member' && access !== 'staff';
   const [open, setOpen] = useState(false);
   // 쓰던 것은 사람마다 따로 — 로그아웃한 자리에서 앞 사람의 글이 보이지 않게
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -101,9 +103,11 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={show}>
       {children}
-      <button type="button" className="lf-fbk-fab" aria-label={t('Send feedback')} title={t('Send feedback')} aria-haspopup="dialog" onClick={() => show()} data-testid="feedback-open">
-        <HelpCircle size={22} aria-hidden />
-      </button>
+      {!blocked && (
+        <button type="button" className="lf-fbk-fab" aria-label={t('Send feedback')} title={t('Send feedback')} aria-haspopup="dialog" onClick={() => show()} data-testid="feedback-open">
+          <HelpCircle size={22} aria-hidden />
+        </button>
+      )}
       <Dialog open={open} onOpenChange={(o) => { if (!o) close(); }} dismissible={false} size="md" className={`lf-fbk-dialog${sent ? ' lf-fbk-dialog--sent' : ''}`}
         title={sent ? t('Feedback') : t('Send feedback')} closeLabel={t('Close')}
         description={sent ? undefined : viewer ? t('The screen you’re on and what you’ve written stay as they are.') : t('You can send this without logging in.')}

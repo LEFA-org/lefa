@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { profiles, sessions, users } from '@lefa/db';
 import { recordEvent } from './analytics-events';
+import { signupBlock } from './cbt-access';
 import { claimInvite } from './invites';
 import { db } from './db';
 
@@ -30,6 +31,11 @@ export async function googleProfile(code: string, redirectUri: string, f: typeof
   const u = (await me.json()) as { sub?: string; email?: string; email_verified?: boolean; name?: string };
   if (!u.sub || !u.email) throw new Error('google userinfo incomplete');
   return { sub: u.sub, email: u.email.toLowerCase(), emailVerified: u.email_verified === true, name: (u.name ?? '').trim() || u.email.split('@')[0]! };
+}
+
+/** 지금 단계에서는 새 계정을 만들 수 없다 (CBT의 초대받지 않은 메일 · 닫힘). 있는 계정의 로그인은 된다 */
+export class SignupRefused extends Error {
+  constructor(readonly reason: 'invite_only' | 'closed') { super(`google signup refused: ${reason}`); }
 }
 
 /** Google로만 가입해 아직 비밀번호가 없는 계정의 password_hash 앞부분 */
@@ -59,6 +65,8 @@ export async function googleUser(g: GoogleProfile): Promise<string> {
     const [taken] = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${g.email}`);
     if (taken) throw new Error('google email not verified');
   }
+  const block = await signupBlock(g.email);
+  if (block) throw new SignupRefused(block);
   // 비밀번호로는 들어올 수 없는 값 (scrypt 형식이 아니다) — 설정에서 비밀번호를 정하면 바뀐다 (hasPassword)
   const [u] = await db.insert(users).values({ email: g.email, passwordHash: `${NO_PASSWORD}${randomBytes(16).toString('hex')}`, googleSub: g.sub, emailVerifiedAt: g.emailVerified ? new Date() : null }).returning({ id: users.id });
   await db.insert(profiles).values({ userId: u!.id, displayName: g.name.slice(0, 60) });

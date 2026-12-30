@@ -4,13 +4,30 @@ import { useEffect } from 'react';
 
 export type ShareTarget = { kind: 'project' | 'post' | 'profile'; id: string };
 // parts_exported: 공개 작품 페이지 Parts의 내려받기 (PT07) — detail은 'xml'(BrickLink Wanted List) · 'csv'
-type ClientEvent = { kind: 'landing_view' } | { kind: 'share_clicked'; target: ShareTarget; detail: 'copy-link' | 'native' | 'card' } | { kind: 'parts_exported'; target: ShareTarget; detail: 'xml' | 'csv' };
+type ClientEvent = { kind: 'landing_view' } | { kind: 'waitlist_open'; detail: 'home' | 'work' | 'creator' | 'direct' } | { kind: 'share_clicked'; target: ShareTarget; detail: 'copy-link' | 'native' | 'card' } | { kind: 'parts_exported'; target: ShareTarget; detail: 'xml' | 'csv' };
+
+// 대기 신청의 최초 유입: 이 탭에서 처음 본 utm_* 를 남겨 두었다가 신청 창 · 신청 때 보낸다
+const FIRST_UTM = 'lefa:utm';
+export type Utm = { source?: string; medium?: string; campaign?: string; content?: string };
+const utmHere = (): Utm => {
+  const q = new URLSearchParams(location.search);
+  return Object.fromEntries((['source', 'medium', 'campaign', 'content'] as const).flatMap((k) => { const v = q.get(`utm_${k}`); return v ? [[k, v.slice(0, 200)]] : []; }));
+};
+export function firstUtm(): Utm {
+  try {
+    const kept = sessionStorage.getItem(FIRST_UTM);
+    if (kept) return JSON.parse(kept) as Utm;
+    const now = utmHere();
+    if (Object.keys(now).length) sessionStorage.setItem(FIRST_UTM, JSON.stringify(now));
+    return now;
+  } catch { return {}; }
+}
 
 export function sendEvent(e: ClientEvent) {
   try {
-    const q = new URLSearchParams(location.search);
-    const utm = (k: string) => q.get(`utm_${k}`) ?? undefined;
-    const body = { ...e, referrer: document.referrer || undefined, utm_source: utm('source'), utm_medium: utm('medium'), utm_campaign: utm('campaign') };
+    const first = firstUtm(); // 랜딩 · 작품에서 처음 본 유입을 기억한다
+    const utm = e.kind === 'waitlist_open' ? first : utmHere();
+    const body = { ...e, referrer: document.referrer || undefined, utm_source: utm.source, utm_medium: utm.medium, utm_campaign: utm.campaign, utm_content: utm.content };
     void fetch('/api/events', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => undefined);
   } catch { /* 세지 못해도 간다 */ }
 }

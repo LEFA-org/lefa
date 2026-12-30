@@ -208,7 +208,7 @@ export async function feedback(ownerId: string, f: FeedbackFilter = {}): Promise
   const rows = await db.execute(sql`
     select a.comment_id, a.number, a.status, a.rebase, u64_text(a.part_id) as part_id, c.body, c.created_at, c.target_kind, c.target_id, rv.id as revision_id, rv.number as revision, rv.package_key,
       pr.id as project_id, pr.title as project_title, (select left(body, 80) from posts where id = c.target_id and c.target_kind = 'post') as post_title,
-      p.user_id, p.handle, p.display_name, (select storage_key from media where id = p.avatar_media_id) as avatar,
+      p.user_id, p.handle, p.display_name, (select storage_key from media where id = p.avatar_media_id and not p.public_hold) as avatar,
       (select count(*)::int from comments r where r.parent_id = c.id and r.deleted_at is null) as replies
     from annotations a join comments c on c.id = a.comment_id join revisions rv on rv.id = a.revision_id join projects pr on pr.id = rv.project_id
       join profiles p on p.user_id = c.author_id
@@ -237,7 +237,7 @@ export async function feedbackCounts(ownerId: string): Promise<Record<'all' | 'o
 export type ThreadReply = { id: string; body: string; createdAt: string; author: CreatorRef; mine: boolean };
 /** 피드백 하나의 답글 (오래된 것부터) */
 export async function feedbackReplies(ownerId: string, commentId: string): Promise<ThreadReply[]> {
-  const rows = await db.execute(sql`select r.id, r.body, r.created_at, p.user_id, p.handle, p.display_name, (select storage_key from media where id = p.avatar_media_id) as avatar
+  const rows = await db.execute(sql`select r.id, r.body, r.created_at, p.user_id, p.handle, p.display_name, (select storage_key from media where id = p.avatar_media_id and not p.public_hold) as avatar
     from comments r join profiles p on p.user_id = r.author_id where r.parent_id = ${commentId} and r.deleted_at is null order by r.created_at`) as unknown as Row[];
   return rows.map((r) => ({ id: r.id as string, body: r.body as string, createdAt: iso(r.created_at), author: creator(r), mine: r.user_id === ownerId }));
 }

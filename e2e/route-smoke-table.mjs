@@ -49,6 +49,7 @@ export const ROUTES = [
   R('/reset', 'public', '/reset'),
   R('/reset/:token', 'public', '/reset/0000000000000000000000000000000000000000000', { state: 'invalid token (expired-link notice)' }),
   R('/verify-email/:token', 'public', '/verify-email/0000000000000000000000000000000000000000000', { state: 'invalid token (expired-link notice)' }),
+  R('/access', 'public', '/access', { landing: '/explore', state: 'redirects to /explore (shown only while the service is gated — 370-cbt-access)' }),
 
   // 사이트 (공개)
   R('/', 'public', '/', { landing: '/explore', state: 'redirects to /explore' }),
@@ -119,6 +120,10 @@ export const ROUTES = [
   R('/ops/orders/:id', 'staff', (fx) => fx.order && `/ops/orders/${fx.order}`),
   R('/ops/suppliers', 'staff', '/ops/suppliers'),
   R('/ops/payments', 'staff', '/ops/payments'),
+  R('/ops/access', 'staff', '/ops/access'),
+  R('/ops/publications', 'staff', '/ops/publications'),
+  R('/ops/waitlist', 'staff', ['/ops/waitlist', '/ops/waitlist?view=sending']),
+  R('/ops/launch', 'staff', '/ops/launch'),
 
   // Studio (창작자)
   R('/studio', 'creator', '/studio'),
@@ -164,6 +169,12 @@ export const ROUTES = [
 
 // 일부러 훑지 않는 화면: 패턴 → 이유. 이유가 없는 제외는 없다
 export const EXCLUDED = {
+  // CBT · OBT 화면 자리 (아직 404) — 화면을 채우는 작업이 ROUTES로 옮긴다
+  '/waitlist': 'OBT 대기 신청 자리 — 작업 B가 채우기 전에는 404',
+  '/waitlist/cancel': '대기 신청 철회 링크 자리 — 작업 B가 채우기 전에는 404',
+  '/waitlist/confirm': '대기 재신청 확인 링크 자리 — 작업 B가 채우기 전에는 404',
+  '/ops/publications/:id': '검토 요청이 있어야 열린다 — 시나리오 370-cbt-access가 만들어 열어 본다',
+  '/studio/projects/:id/public': '작품 공개 승인 자리 — 작업 C가 채우기 전에는 404',
   '/u/:handle/series/:id': '시리즈는 만든 것이 있어야 열린다 — 292-creator-series가 만들어 열어 본다',
   '/:at/series/:id': '시리즈는 만든 것이 있어야 열린다 — 292-creator-series가 만들어 열어 본다',
   '/exhibitions/:id': '전시는 만든 것이 있어야 열린다 — 292-creator-series가 만들어 열어 본다',

@@ -31,7 +31,7 @@ const toSummary = (r: Row): CreatorSummary => ({
 
 // 창작자 목록에 나오는 사람: 핸들이 있고, 운영 계정이 아니고, 공개한 프로젝트가 하나 이상
 function directoryWhere(viewerId: string | null, q?: string) {
-  const where = [sql`p.handle is not null`, sql`not exists (select 1 from users u where u.id = p.user_id and u.role = 'staff')`, sql`not ${suspended(sql`p.user_id`)}`,
+  const where = [sql`p.handle is not null`, sql`not exists (select 1 from users u where u.id = p.user_id and u.role = 'staff')`, sql`not ${suspended(sql`p.user_id`)}`, sql`not p.public_hold`, // 공개 보류한 전시관은 목록 · 검색에 없다
     sql`exists (select 1 from projects pr where pr.owner_id = p.user_id and ${projectPublic()})`];
   if (viewerId && !q) where.push(sql`p.user_id <> ${viewerId}`);
   if (viewerId) where.push(sql`not ${blockedBetween(viewerId, sql`p.user_id`)}`);

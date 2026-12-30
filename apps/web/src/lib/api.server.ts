@@ -2,6 +2,8 @@
 import type { LoaderFunctionArgs } from 'react-router';
 import { decode, type Envelope, type LoadFn } from '@api/wire';
 import { loadUrl, unwrap, type Loaded } from './api';
+import { pageUrl } from './site-guard';
+import { SITE_HEADER, siteOfHost } from '../../site.mjs';
 
 export const API_ORIGIN = process.env.API_ORIGIN ?? 'http://127.0.0.1:3100';
 // cf-ipcountry · referer: Analytics(S3)의 조회 이벤트가 나라 · 유입처를 정리한다 (호스트 · ISO 국가 코드만 남는다 — docs/analytics-events.md). utm_*는 주소에 실려 간다
@@ -16,7 +18,10 @@ export const setApiTransport = (t: ApiTransport | null): void => { transport = t
 export async function apiFetch<T>(name: string, request: Request, params: Record<string, string | undefined> = {}): Promise<T> {
   const headers = new Headers();
   for (const h of FORWARD) { const v = request.headers.get(h); if (v) headers.set(h, v); }
-  const url = loadUrl(name, new URL(request.url), params, API_ORIGIN);
+  const page = pageUrl(request.url);
+  // 들어온 도메인은 브라우저가 보낸 머리를 넘기지 않고 요청 주소의 호스트로 정한다
+  headers.set(SITE_HEADER, siteOfHost(page.host, process.env.BETA_URL));
+  const url = loadUrl(name, page, params, API_ORIGIN);
   const res = transport ? await transport(new Request(url, { headers, signal: request.signal })) : await fetch(url, { headers, signal: request.signal });
   return unwrap(decode<Envelope<T>>(await res.text()));
 }

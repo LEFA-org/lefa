@@ -7,7 +7,7 @@ import { withSecurityHeaders } from '../../web/workers/security-headers';
 const through = (status: number, headers: Record<string, string> = {}) => withSecurityHeaders(new Response(null, { status, headers })).headers;
 
 describe('a refused screen is not indexed and not stored', () => {
-  it.each([403, 404, 410])('%i gets noindex and no-store', (status) => {
+  it.each([401, 403, 404, 410])('%i gets noindex and no-store', (status) => {
     const h = through(status);
     expect(h.get('x-robots-tag')).toBe('noindex');
     expect(h.get('cache-control')).toBe('no-store');

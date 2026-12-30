@@ -1,32 +1,12 @@
 import { getViewer } from '@api/lib/auth';
-import { unnamedGlbHead, withoutPartsInfo, withoutSourceInDiff, withoutSourceInManifest } from '@api/lib/package-redact';
+import { unnamedGlb, withoutPartsInfo, withoutSourceInDiff, withoutSourceInManifest } from '@api/lib/package-redact';
 import { etagOf, hasCopy } from '@api/lib/revalidate';
 import { revisionAccess } from '@api/lib/queries/revisions';
-import { exists, read, readText, stream } from '@api/lib/storage';
-import { glbJsonEnd } from '@api/lib/media-scene/approach';
+import { exists, readText, stream } from '@api/lib/storage';
 
 // 3D 패키지 파일. 프로젝트 권한(모델 보기 · 부품 정보)을 확인하고 내보낸다
 const ALLOWED = new Set(['manifest.json', 'model.glb', 'parts.json', 'connections.json', 'rig.json', 'poses.json', 'shots.json', 'revision.json', 'analysis.json']);
 const PARTS_INFO = new Set(['parts.json', 'connections.json', 'analysis.json']);
-
-/** model.glb에서 이름(rootsOnly면 작품 이름만, 아니면 부품 번호까지)을 뺀 응답 몸. 머리와 JSON 청크만 읽어 고치고 나머지는 저장소에서 흘려보낸다. 읽지 못하는 파일이면 null (그대로 내보내지 않는다) */
-async function unnamedGlb(key: string, size: number, rootsOnly: boolean): Promise<{ body: ReadableStream<Uint8Array>; size: number } | null> {
-  const start = await read(key, { start: 0, end: 19 });
-  const end = start.length === 20 ? glbJsonEnd(start) : null;
-  if (end === null || end > size) return null;
-  const head = unnamedGlbHead(await read(key, { start: 0, end: end - 1 }), rootsOnly);
-  if (!head) return null;
-  const rest = size > end ? (await stream(key, { start: end, end: size - 1 })).getReader() : null;
-  const total = head.length + size - end;
-  const joined = new ReadableStream<Uint8Array>({
-    start(c) { c.enqueue(head); if (!rest) c.close(); },
-    async pull(c) { if (!rest) return; const { done, value } = await rest.read(); if (done) c.close(); else c.enqueue(value); },
-    cancel: (reason) => rest?.cancel(reason),
-  });
-  // Workers는 길이를 아는 스트림이어야 content-length를 보낸다 (받는 동안의 퍼센트 표시). Node에는 없다
-  const Fixed = (globalThis as { FixedLengthStream?: new (n: number) => TransformStream<Uint8Array, Uint8Array> }).FixedLengthStream;
-  return { body: Fixed ? joined.pipeThrough(new Fixed(total)) : joined, size: total };
-}
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string; path: string[] }> }) {
   const { id, path } = await params;

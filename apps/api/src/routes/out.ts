@@ -5,6 +5,8 @@ import { dayKey } from '@api/lib/analytics-normalize';
 import { countClick, outTarget } from '@api/lib/external-links';
 import { LIMITS, rateLimited, requestIp } from '@api/lib/limits';
 import { checkLinkUrl } from '@api/lib/link-policy';
+import { insider } from '@api/lib/publication';
+import { gated } from '@api/lib/service-phase';
 
 // GET /out/:id — 작품의 판매 · 받기 링크로 나가는 문 (S1 · EXT-03 · 05). 세고 나서 302로 넘긴다.
 // 볼 수 없는 프로젝트 · 숨긴 링크 · 지금 규칙(link-policy)에 맞지 않는 주소는 404 — 무엇이 있는지 더듬어 볼 수 없게 모두 같은 404.
@@ -15,6 +17,7 @@ const missing = () => new Response('Not found', { status: 404, headers: { ...ROB
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const viewer = await getViewer();
+  if (gated() && !(await insider(viewer))) return missing(); // CBT · 닫힘: 참여자만. 공개 화면의 외부 링크는 /out을 거치지 않는다
   const t = await outTarget(viewer?.id ?? null, id);
   const u = t && checkLinkUrl(t.url);
   if (!t || !u?.ok) return missing();

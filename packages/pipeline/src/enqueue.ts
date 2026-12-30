@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm';
 import { jobs, type Db } from '@lefa/db';
 
 // import_*는 워커가 apps/api의 가져오기 코드로 돌린다 (apps/worker/src/imports.ts)
-export type JobPayloads = { convert_revision: { revisionId: string; makeCurrent?: boolean; sync?: boolean }; import_fetch: { jobId: string }; import_process: { jobId: string }; import_ai: { jobId: string; step: 'classify' | 'organize'; ids?: string[] }; data_export: { exportId: string }; wanted_optimize: { planId: string }; wanted_optimize_sellers: { planId: string } };
+export type JobPayloads = { convert_revision: { revisionId: string; makeCurrent?: boolean; sync?: boolean }; import_fetch: { jobId: string }; import_process: { jobId: string }; import_ai: { jobId: string; step: 'classify' | 'organize'; ids?: string[] }; data_export: { exportId: string }; wanted_optimize: { planId: string }; wanted_optimize_sellers: { planId: string }; send_campaign: { campaignId: string } };
 export type JobKind = keyof JobPayloads;
 
 /** 깨우기를 보내는 쪽이 쓰는 DB 부분 (Node 알림은 SQL 한 줄) */

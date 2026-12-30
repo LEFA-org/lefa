@@ -257,3 +257,11 @@ ORDER.push('315-gallery-intro'); NEEDS['315-gallery-intro'] = [];
 ORDER.push('314-exhibition-poster'); NEEDS['314-exhibition-poster'] = [];
 // 작품 전용 랜딩 · 전시 모드 (CREATOR_SPACE_ENABLED · STORY_3D_ENABLED): 시드의 Gingerbread 버전을 빌린 임시 작품
 ORDER.push('317-story-landing'); NEEDS['317-story-landing'] = [];
+// CBT 접근 · 운영 화면 (FR-02 · 03 · 06). E2E_SERVICE_PHASE=CBT에서만 돈다
+ORDER.push('370-cbt-access'); NEEDS['370-cbt-access'] = [];
+// 작품 공개 설정(B05)과 CBT 공개 화면 (FR-03 · 04). E2E_SERVICE_PHASE=CBT에서만 돈다. 시드 계정 samples · sana · jun · ops
+ORDER.push('380-publication'); NEEDS['380-publication'] = [];
+// OBT 알림 신청 (P04 · FR-05): 신청 화면 · 철회와 재신청 · 모달과 시트. E2E_SERVICE_PHASE=CBT에서만 돈다. 자기 데이터를 만들고 지운다
+ORDER.push('360-waitlist-form', '361-waitlist-manage', '362-waitlist-sheet'); Object.assign(NEEDS, { '360-waitlist-form': [], '361-waitlist-manage': [], '362-waitlist-sheet': [] });
+// CBT 랜딩 (FR-01 · T12~T15): 스크롤 장면 · 신청 · 3D 실패. E2E_SERVICE_PHASE=CBT에서 랜딩을 보고, 그 밖에서는 / → /explore만 본다
+ORDER.push('390-cbt-landing'); NEEDS['390-cbt-landing'] = [];

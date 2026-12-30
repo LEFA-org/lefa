@@ -60,6 +60,30 @@ describe.skipIf(!url)('media access', () => {
     for (const [name, cases] of Object.entries(expected)) for (const [who, status] of cases) expect([name, who, (await get(keys[name]!, who)).status]).toEqual([name, who, status]);
   });
 
+  it('keeps a held profile’s avatar, cover and exhibition photos to their owner', async () => {
+    const { eq } = await import('drizzle-orm');
+    const { put } = await import('../src/lib/storage');
+    const owner = users.owner!.id;
+    const file = async (name: string) => {
+      const key = `media/${owner}/${randomUUID()}.jpg`; await put(key, Buffer.from(`jpeg ${name}`)); keys[name] = key;
+      const [m] = await db.insert(t.media).values({ ownerId: owner, kind: 'image', storageKey: key, mime: 'image/jpeg', bytes: 10 }).returning(); return m!.id;
+    };
+    await db.update(t.profiles).set({ coverMediaId: await file('cover') }).where(eq(t.profiles.userId, owner));
+    await db.insert(t.exhibitions).values({ ownerId: owner, title: 'Show', mode: 'page', visibility: 'public', photoMediaIds: [await file('exhibit')] });
+    const space = process.env.CREATOR_SPACE_ENABLED; process.env.CREATOR_SPACE_ENABLED = '1';
+    const all = async (who?: string) => Promise.all(['avatar', 'cover', 'exhibit'].map(async (k) => (await get(keys[k]!, who)).status));
+    try {
+      expect(await all('stranger')).toEqual([200, 200, 200]);
+      await db.update(t.profiles).set({ publicHold: true }).where(eq(t.profiles.userId, owner));
+      expect(await all()).toEqual([404, 404, 404]);
+      expect(await all('stranger')).toEqual([404, 404, 404]);
+      expect(await all('owner')).toEqual([200, 200, 200]);
+    } finally {
+      await db.update(t.profiles).set({ publicHold: false }).where(eq(t.profiles.userId, owner));
+      if (space === undefined) delete process.env.CREATOR_SPACE_ENABLED; else process.env.CREATOR_SPACE_ENABLED = space;
+    }
+  });
+
   it('has public files asked for again every time and never stores private ones', async () => {
     expect((await get(keys.gallery!)).headers.get('cache-control')).toBe('public, no-cache');
     expect((await get(keys.draft!, 'owner')).headers.get('cache-control')).toBe('private, no-store');

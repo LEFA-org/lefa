@@ -5,6 +5,7 @@
 //  · 정적 파일(build-cf/client)은 assets 바인딩이 Worker보다 먼저 답한다 — 여기까지 온 요청은 화면(SSR) 또는 API 넘기기다
 import { createRequestHandler } from 'react-router';
 import { setApiTransport } from '../src/lib/api.server';
+import { SITE_HEADER, siteOfHost, withSiteCache } from '../site.mjs';
 import { withClientIp } from './client-ip';
 import { withSecurityHeaders } from './security-headers';
 import type { Env } from './env';
@@ -30,6 +31,8 @@ function proxy(request: Request, url: URL, env: Env): Promise<Response> {
   // 브라우저가 본 주소 (Google 로그인 돌아올 주소 등). 앞에 프록시가 이미 붙였으면 그대로 둔다
   if (!headers.has('x-forwarded-host')) headers.set('x-forwarded-host', url.host);
   if (!headers.has('x-forwarded-proto')) headers.set('x-forwarded-proto', url.protocol.replace(':', ''));
+  // 들어온 도메인 (요청에 적혀 온 값은 버린다)
+  headers.set(SITE_HEADER, siteOfHost(url.host, env.BETA_URL));
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
   const init = { method: request.method, headers, body: hasBody ? request.body : undefined, redirect: 'manual' as const };
   const path = url.pathname + url.search;
@@ -51,8 +54,8 @@ export default {
     // 화면(SSR) 로더도 같은 길로 API를 읽는다 (lib/api.server의 apiFetch)
     const binding = viaBinding(env);
     setApiTransport(binding ? (req) => binding.fetch(req) : null);
-    if (isProxied(request.method, url.pathname)) return withSecurityHeaders(await proxy(request, url, env));
     // 화면(SSR)은 API를 부를 때 요청의 헤더를 넘긴다 — IP 헤더는 우리가 정한 값으로 바꾼다
-    return withSecurityHeaders(await handler(new Request(request, { headers: withClientIp(request.headers) })));
+    const res = isProxied(request.method, url.pathname) ? await proxy(request, url, env) : await handler(new Request(request, { headers: withClientIp(request.headers) }));
+    return withSiteCache(withSecurityHeaders(res), siteOfHost(url.host, env.BETA_URL), env.SERVICE_PHASE);
   },
 } satisfies { fetch(request: Request, env: Env): Promise<Response> };

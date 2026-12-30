@@ -118,6 +118,34 @@ describe.skipIf(!url)('series and exhibitions', () => {
     await db.update(t.users).set({ suspendedUntil: null }).where(o.eq(t.users.id, who.a.id));
   });
 
+  it('follows a profile’s public hold: pages, covers, links from the work and Explore, and the avatar others see', async () => {
+    const { storyRelated } = await import('../src/lib/story'); const { homeBlocks } = await import('../src/lib/explore-home'); const { today } = await import('../src/lib/exhibitions');
+    const series = (await saveSeries({ title: 'HELD-SERIES', visibility: 'public', works: picks(works.first), cover: photo() })).data.id as string;
+    const exhibit = (await saveEx({ title: 'HELD-SHOW', venue: 'Seoul', mode: 'page', visibility: 'public', startsOn: today(), endsOn: '2999-12-31', works: picks(works.first), photos: photo() })).data.id as string;
+    const cover = (await view(series)).data.s.coverUrl as string; const venue = (await show(exhibit)).data.e.photos[0] as string;
+    const key = `media/${who.a.id}/avatar-${stamp}.png`;
+    const [face] = await db.insert(t.media).values({ ownerId: who.a.id, kind: 'image', storageKey: key, mime: 'image/png', width: 1, height: 1, bytes: 1 }).returning();
+    await db.update(t.profiles).set({ avatarMediaId: face!.id }).where(o.eq(t.profiles.userId, who.a.id));
+    const page = async () => (await load('project', { id: works.first }, who.b)).raw;
+    const linked = async () => JSON.stringify([await storyRelated(who.b.id, works.first, who.a.id), (await homeBlocks(who.b.id, [])).show]);
+    expect(await page()).toContain(key);
+    expect(await linked()).toContain(series);
+    expect(await linked()).toContain(exhibit);
+    await db.update(t.profiles).set({ publicHold: true }).where(o.eq(t.profiles.userId, who.a.id));
+    try {
+      expect((await view(series, who.b)).notFound).toBe(true);
+      expect((await show(exhibit, who.b)).notFound).toBe(true);
+      for (const path of [cover, venue]) { expect(await file(path)).toBe(404); expect(await file(path, who.a)).toBe(200); }
+      expect(await page()).not.toContain(key); // 깨진 이미지 대신 기본 아바타
+      expect(await linked()).not.toContain(series);
+      expect(await linked()).not.toContain(exhibit);
+      expect((await storyRelated(who.a.id, works.first, who.a.id)).series?.id).toBeTruthy(); // 주인에게는 그대로
+    } finally {
+      await db.update(t.profiles).set({ publicHold: false, avatarMediaId: null }).where(o.eq(t.profiles.userId, who.a.id));
+      await del('series', series, who.a); await del('exhibitions', exhibit, who.a);
+    }
+  });
+
   it('serves an uploaded cover only while the series can be seen, and deleting keeps the works', async () => {
     const id = (await saveSeries({ title: 'Cover', visibility: 'public', works: picks(works.first), cover: photo() })).data.id as string;
     const cover = (await view(id)).data.s.coverUrl as string;

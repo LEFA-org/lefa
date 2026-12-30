@@ -284,4 +284,8 @@ import { uiVideo } from './ko/ui-video'; Object.assign(ko, uiVideo); // 영상 �
 import { uiWizard } from './ko/ui-wizard'; Object.assign(ko, uiWizard); // 스토리 시작 흐름
 import { uiStoryBlocks } from './ko/ui-story-blocks'; Object.assign(ko, uiStoryBlocks); // 투어 블록 · 설계와 실물
 import { uiPoster } from './ko/ui-poster'; Object.assign(ko, uiPoster); // 전시 포스터
+import { cbtAccess } from './ko/cbt-access'; Object.assign(ko, cbtAccess); // CBT 접근 (CBT · OBT)
+import { launch } from './ko/launch'; Object.assign(ko, launch); // 랜딩 (CBT · OBT)
+import { waitlist } from './ko/waitlist'; Object.assign(ko, waitlist); // 대기 신청 (CBT · OBT)
+import { publication } from './ko/publication'; Object.assign(ko, publication); // 공개 승인 (CBT · OBT)
 import { creatorV11 } from './ko/creator-v11'; Object.assign(ko, creatorV11); // 홍보 목적 · 설계 참고용 안내

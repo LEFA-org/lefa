@@ -6,11 +6,11 @@ import { db } from '../db';
 import { today } from '../exhibitions';
 import { mediaUrl } from '../storage';
 import { profileHref, type CreatorRef } from '../view';
-import { blockedBetween, projectPublic, suspended } from '../visibility';
+import { blockedBetween, profileHeld, projectPublic, suspended } from '../visibility';
 import { creatorJson, toCreator } from './shared';
 
 const like = (q: string) => `%${q.replace(/[%_\\]/g, '')}%`;
-const shown = (viewerId: string | null, owner: SQL) => sql`exists (select 1 from profiles me where me.user_id = ${owner}) and not ${suspended(owner)}${viewerId ? sql` and not ${blockedBetween(viewerId, owner)}` : sql``}`;
+const shown = (viewerId: string | null, owner: SQL) => sql`exists (select 1 from profiles me where me.user_id = ${owner}) and not ${suspended(owner)} and not ${profileHeld(owner)}${viewerId ? sql` and not ${blockedBetween(viewerId, owner)}` : sql``}`;
 /** 담긴 작품 중 지금 공개된 것의 첫 표지 */
 const firstCover = (join: SQL, owner: SQL) => sql`(select cm.storage_key from ${join} join media cm on cm.id = pr.published_cover_media_id where pr.owner_id = ${owner} and ${projectPublic()} order by x.position limit 1)`;
 

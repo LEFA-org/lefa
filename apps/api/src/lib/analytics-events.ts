@@ -6,7 +6,9 @@ import { ANALYTICS_EVENT_KINDS, ANALYTICS_FORMATS, ANALYTICS_MATERIALS, ANALYTIC
 import { headers } from '../request';
 import { clientIpOf } from './client-ip';
 import { attribution, cleanLabel, clientClass, countryOf, dayKey, hostOf, isBot, visitorHash, visitorWho } from './analytics-normalize';
+import { hasAccess } from './cbt-access';
 import { db } from './db';
+import { gated } from './service-phase';
 import { postPublic, projectReachable, suspended } from './visibility';
 
 const KINDS: ReadonlySet<string> = new Set(ANALYTICS_EVENT_KINDS);
@@ -19,12 +21,18 @@ export const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID
  * 방문한 사람이 만드는 이벤트 — 창작자 본인의 것과 봇은 세지 않고, 브라우저 정보가 없으면 버린다.
  * 나머지(가입 · 가져오기 · 공개 · Media Lab)는 창작자 본인이 한 일이라 본인의 것도 센다
  */
-export const AUDIENCE_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['landing_view', 'work_view', 'profile_view', 'post_view', 'parts_viewed', 'share_clicked', 'external_link_clicked', 'parts_exported', 'invite_opened']);
+export const AUDIENCE_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['landing_view', 'work_view', 'profile_view', 'post_view', 'parts_viewed', 'share_clicked', 'external_link_clicked', 'parts_exported', 'invite_opened', 'public_work_view', 'waitlist_open']);
+/** 대기 신청 퍼널(0080): 참여자 · staff의 방문 · 신청은 세지 않는다. landing_view는 CBT · 닫힘에서만 (RELEASE는 지금 그대로) */
+const OUTSIDER_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['public_work_view', 'waitlist_open', 'waitlist_created', 'waitlist_cancelled']);
+async function insider(userId: string): Promise<boolean> {
+  const rows = await db.execute(sql`select 1 from users where id = ${userId} and role = 'staff'`) as unknown as unknown[];
+  return rows.length > 0 || hasAccess(userId);
+}
 /**
  * 브라우저가 POST /api/events로 보낼 수 있는 것. 나머지는 서버가 일이 끝난 자리에서 직접 남긴다 (브라우저가 "공개했다"고 말하게 두지 않는다).
  * Media Lab은 브라우저에만 있는 일(열기 · 들어온 곳 · 미리보기 재생 · 다시 열기 — lib/media-events)만. media_rendered는 0059부터 받지 않는다 — 서버가 render_succeeded를 남긴다
  */
-export const CLIENT_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['landing_view', 'share_clicked', 'external_link_clicked', 'parts_exported', 'media_downloaded',
+export const CLIENT_KINDS: ReadonlySet<AnalyticsEventKind> = new Set(['landing_view', 'share_clicked', 'external_link_clicked', 'parts_exported', 'media_downloaded', 'waitlist_open',
   'media_opened', 'media_entry_clicked', 'preview_played', 'project_reopened', 'assets_selected', 'preview_ready', 'export_finished', 'export_failed',
   // Photo Mode (0066): 브라우저에만 있는 일 — lib/photo-events. PHOTO_MODE가 꺼져 있으면 POST /api/events가 거절한다
   'photo_opened', 'composition_selected', 'capture_requested', 'render_finished', 'photo_downloaded', 'photo_failed']);
@@ -40,7 +48,7 @@ export type EventInput = {
   ownerId?: string | null;
   /** 이벤트를 일으킨 로그인한 사람 (없으면 방문자) */
   viewerId?: string | null;
-  referrer?: unknown; utmSource?: unknown; utmMedium?: unknown; utmCampaign?: unknown;
+  referrer?: unknown; utmSource?: unknown; utmMedium?: unknown; utmCampaign?: unknown; utmContent?: unknown;
   /** 보충 한 마디: 외부 링크는 도착지 주소(호스트만 남긴다), 그 밖은 짧은 이름 (copy_link · csv …) */
   detail?: unknown;
   /** 작품 외부 링크(external_links)를 누른 것이면 그 링크 id — 링크별 · 기간별 클릭 (S3). invite_opened면 초대 링크(invite_links) id, 렌더 이벤트면 작업(media_jobs) id */
@@ -70,6 +78,7 @@ export async function recordEvent(input: EventInput, ctx?: EventContext): Promis
     if (linkId && ((input.kind !== 'external_link_clicked' && input.kind !== 'invite_opened' && !RENDER_KINDS.has(input.kind)) || !isUuid(linkId))) return false;
     const audience = AUDIENCE_KINDS.has(input.kind);
     if (audience && ownerId && input.viewerId === ownerId) return false;
+    if ((OUTSIDER_KINDS.has(input.kind) || (input.kind === 'landing_view' && gated())) && input.viewerId && await insider(input.viewerId)) return false;
     const c = ctx ?? await eventContext();
     if (isBot(c.ua, !audience)) return false;
     const day = dayKey();
@@ -82,7 +91,7 @@ export async function recordEvent(input: EventInput, ctx?: EventContext): Promis
     };
     const rows = await db.insert(analyticsEvents).values({
       ...flow,
-      kind: input.kind, targetKind: target?.kind ?? null, targetId: target?.id ?? null, ownerId, day, visitor, ...a, country: c.country, detail, linkId,
+      kind: input.kind, targetKind: target?.kind ?? null, targetId: target?.id ?? null, ownerId, day, visitor, ...a, content: cleanLabel(input.utmContent), country: c.country, detail, linkId,
       client: CLIENT_CLASS_KINDS.has(input.kind) ? clientClass(c.ua) : null,
     }).onConflictDoNothing().returning({ id: analyticsEvents.id }); // 조회류는 한 사람이 그날 한 번 — 이미 있으면 거른다
     return rows.length > 0;
@@ -90,13 +99,13 @@ export async function recordEvent(input: EventInput, ctx?: EventContext): Promis
 }
 
 /**
- * 화면 데이터를 읽을 때 남기는 조회 (S3: work_view · post_view · profile_view · parts_viewed — 하루 한 사람 한 번은 DB가 거른다).
+ * 화면 데이터를 읽을 때 남기는 조회 (S3: work_view · post_view · profile_view · parts_viewed · public_work_view — 하루 한 사람 한 번은 DB가 거른다).
  * 유입처는 그 화면을 부른 요청의 referer(SSR이 넘긴다)와 주소의 utm_*. 기다리지 않아도 되게 던지지 않는다
  */
-export async function recordPageView(kind: 'work_view' | 'post_view' | 'profile_view' | 'parts_viewed', target: { kind: AnalyticsTargetKind; id: string }, ownerId: string, viewerId: string | null, sp: Record<string, string | undefined>): Promise<boolean> {
+export async function recordPageView(kind: 'work_view' | 'post_view' | 'profile_view' | 'parts_viewed' | 'public_work_view', target: { kind: AnalyticsTargetKind; id: string }, ownerId: string, viewerId: string | null, sp: Record<string, string | undefined>): Promise<boolean> {
   try {
     const h = await headers();
-    return await recordEvent({ kind, target, ownerId, viewerId, referrer: h.get('referer') ?? '', utmSource: sp.utm_source, utmMedium: sp.utm_medium, utmCampaign: sp.utm_campaign }, await eventContext(h));
+    return await recordEvent({ kind, target, ownerId, viewerId, referrer: h.get('referer') ?? '', utmSource: sp.utm_source, utmMedium: sp.utm_medium, utmCampaign: sp.utm_campaign, utmContent: sp.utm_content }, await eventContext(h));
   } catch { return false; }
 }
 

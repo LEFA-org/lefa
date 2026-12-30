@@ -4,7 +4,7 @@ import { db } from '../db';
 import type { FeedPostData } from '../view';
 import { liveCover } from '../published-media';
 import { creatorJson, mediaJson, postVisible, projectListedFor, toCreator, toMedia } from './shared';
-import { projectListed, projectPublic } from '../visibility';
+import { projectChosen, projectListed, projectPublic } from '../visibility';
 
 export type FeedTab = 'for-you' | 'following' | 'trending' | 'latest';
 
@@ -12,7 +12,7 @@ const postSelect = (viewerId: string | null) => sql`
   select po.id, po.kind, po.body, po.created_at, po.edited_at, po.origin,
     ${creatorJson(sql`po.author_id`)} as author,
     coalesce((select jsonb_agg(${mediaJson(sql`pm.media_id`)} order by pm.position) from post_media pm where pm.post_id = po.id), '[]') as media,
-    case when pr.id is null or not ${projectListed()} then null else jsonb_build_object('id', pr.id, 'title', pr.title, 'kind', pr.kind, 'cover', ${mediaJson(liveCover())},
+    case when pr.id is null or not (${projectListed()}${viewerId ? sql` or (pr.owner_id = ${viewerId} and ${projectChosen()})` : sql``}) then null else jsonb_build_object('id', pr.id, 'title', pr.title, 'kind', pr.kind, 'cover', ${mediaJson(liveCover())},
       'partCount', (select part_count from revisions where id = pr.current_revision_id), 'edges', case when pr.showcase->>'edges' in ('off', 'thin', 'bold') then pr.showcase->>'edges' else 'thin' end) end as project,
     case when rv.id is null then null else jsonb_build_object('id', rv.id, 'number', rv.number, 'label', rv.label, 'status', rv.status, 'capabilities', rv.capabilities,
       'isCurrent', rv.id = pr.current_revision_id, 'camera', coalesce(po.preset->'camera', rv.camera)) end as revision,

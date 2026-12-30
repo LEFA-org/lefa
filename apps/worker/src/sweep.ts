@@ -10,6 +10,7 @@ import { sweepRefusedSyncs } from '../../api/src/lib/refused-syncs';
 import { sweepOutputs } from '../../api/src/lib/media-outputs';
 import { sweepSupersededMedia } from '../../api/src/lib/media-derive';
 import { sweepUploads } from '../../api/src/lib/big-upload';
+import { sweepWaitlist } from '../../api/src/lib/waitlist';
 
 const QUIET_MS = 15 * 60_000; // 이보다 오래 그대로면 멈춘 것으로 본다
 
@@ -43,6 +44,7 @@ export async function sweep(db: Db, now = Date.now()): Promise<{ requeued: numbe
   await sweepOutputs(); // 기한이 지났거나 주인이 지운 Media Lab 보관 사본 (줄 · 파일)
   await sweepSupersededMedia(); // 다시 다듬기 · 원본 복구로 밀려나 이제 어디에도 안 쓰이는 파생 사진 (공개본에 남아 그때 못 지운 것, 기한 media-derive-config)
   await sweepUploads(); // 끝나지 않은 큰 업로드(조각)와 쓰이지 않은 업로드 파일 (lib/big-upload)
+  await sweepWaitlist(); // 보관 기한이 지난 OBT 대기 신청의 메일 (lib/waitlist)
   await backfillSteps(db);
   return { requeued: stuck.length, removed };
 }

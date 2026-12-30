@@ -1,7 +1,10 @@
+import { sql } from 'drizzle-orm';
 import { requireViewer } from '@api/lib/auth';
+import { db } from '@api/lib/db';
 import { healthOf, projectState } from '@api/lib/media-project-status';
 import { getProject, wizardWorks } from '@api/lib/media-projects';
 import { mediaV2On } from '@api/lib/media-v2';
+import { projectShared } from '@api/lib/visibility';
 import { tourPanel } from '@api/lib/web-tours';
 import { notFound } from '@api/request';
 import type { LoadArgs } from '@api/wire';
@@ -17,7 +20,7 @@ export async function load({ params }: LoadArgs) {
   const mine = await wizardWorks(v.id);
   const works = mine.map((w) => ({ id: w.id, title: w.title }));
   const linked = project!.work ? mine.find((w) => w.id === project!.work!.id) : undefined;
-  const workShared = linked ? linked.status === 'published' && (linked.visibility === 'public' || linked.visibility === 'unlisted') : null;
+  const workShared = linked ? (await db.execute(sql`select ${projectShared()} as shared from projects pr where pr.id = ${linked.id}`) as unknown as { shared: boolean }[])[0]!.shared : null;
   const tour = await tourPanel(v.id, project!.id); // 웹 투어 칸 (R05)
   return { tour: tour!, project: project!, state: projectState(project!, healthOf(project!)), works, workShared, creator: v.displayName };
 }

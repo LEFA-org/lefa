@@ -10,6 +10,7 @@ import { byOrder } from '@api/lib/order';
 import { db } from '@api/lib/db';
 import { profileLinksFrom } from '@api/lib/link-policy';
 import { PROFILE } from '@api/lib/profile-config';
+import { approvedOnly, creatorPublication, held, isBlocked, liveCreator } from '@api/lib/publication';
 import { profileByHandle } from '@api/lib/queries/creators';
 import { postsByAuthor } from '@api/lib/queries/posts';
 import { categories, galleryProjects, latestCover, projectCardsByIds } from '@api/lib/queries/projects';
@@ -17,12 +18,23 @@ import { projectPublic, studioWork } from '@api/lib/visibility';
 import { notFound, runInBackground } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 
+export type ApprovedProfile = { publicCreator: Awaited<ReturnType<typeof creatorPublication>> };
+
 // /u/:handle 과 /@handle (:at) 둘 다 여기로. ~id 는 profileByHandle이 받는다
 // C02: 머리 배경(없으면 최근 프로젝트 표지) · 고정한 프로젝트 · 탭 개수 · 프로젝트 거르기(분류 · Buildable · 3D · 정렬)
 export async function load({ params, sp }: LoadArgs) {
   const handle = params.handle ?? (params.at?.startsWith('@') ? params.at.slice(1) : notFound());
   const viewer = await getViewer(); const vid = viewer?.id ?? null;
   const found = await profileByHandle(vid, handle);
+  // 승인 전시관 (CBT · OBT): CBT · 닫힘의 비참여자 · CBT의 main, 그리고 공개 보류한 전시관을 남이 볼 때는 승인본만
+  const live = () => (found ? liveCreator(found.id) : Promise.resolve(null));
+  const approved = await approvedOnly(viewer, live, `/@${encodeURIComponent(found?.handle ?? handle)}`, sp)
+    ?? (found && !found.isMe && await held(found.id) ? await live() ?? notFound() : null);
+  if (approved) {
+    if (await isBlocked(vid, approved.ownerId)) notFound();
+    // load의 타입은 보통 응답 하나로 둔다. 승인본은 route가 먼저 가른다
+    return { publicCreator: await creatorPublication(approved) } as ApprovedProfile as never;
+  }
   // 전시관 (CREATOR_SPACE_ENABLED): 게시한 것이 있을 때만 새 구성. 주인은 ?preview=draft로 게시 전 초안을 본다
   const row = found && creatorSpaceOn() ? await portfolioRow(found.id) : null;
   // 게시한 전시관을 보는 사람에게 이름 · 소개 · 링크는 게시할 때의 것. 다만 지운 링크는 다시 게시하기 전에도 바로 빠진다 (더한 것 · 고친 것은 게시해야 반영)

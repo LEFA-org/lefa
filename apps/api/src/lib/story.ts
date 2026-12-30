@@ -15,11 +15,15 @@ import { db } from './db';
 import { today } from './exhibitions';
 import { rateLimited, SLOW_DOWN } from './limits';
 import { saveImage } from './media';
+import { inPublication } from './media-derive';
 import { ownedWork } from './media-projects';
 import { mediaV2On } from './media-v2';
+import { held } from './publication';
+import { retireWork } from './publication-write';
 import { blockedBetween, projectPublic, projectReachable } from './queries/shared';
 import { exists, mediaUrl, put, readBuffer, remove } from './storage';
 import { stripImageMetadata } from './strip-meta';
+import { profileHeld } from './visibility';
 import {
   EMPTY_STORY, linkedBlocks, mapMedia, mediaRefs, mergeSpace, parseStory, POINT_REF_TYPES, STORY_FILE_PREFIX, STORY_PUBLISH_LIMIT, STORY_UPLOAD_LIMIT, storyHasContent, storyTexts, tooManyScenes, visibleStory,
   withoutPublishFields, withoutSpace, type StoryDoc, type StoryFocus,
@@ -130,7 +134,8 @@ const publishable = (row: { draft: unknown; published?: unknown }): StoryDoc =>
 /** 게시본만 쓰던 사본(story-…)을 지운다 */
 async function dropCopies(userId: string, ids: string[]) {
   if (!ids.length) return;
-  const rows = await db.execute(sql`delete from media where owner_id = ${userId} and id in (${inList(ids)}) and storage_key like ${`media/${userId}/${STORY_FILE_PREFIX}%`} returning storage_key`) as unknown as { storage_key: string }[];
+  const rows = await db.execute(sql`delete from media where owner_id = ${userId} and id in (${inList(ids)}) and storage_key like ${`media/${userId}/${STORY_FILE_PREFIX}%`}
+    and not ${inPublication(sql`media.id`)} returning storage_key`) as unknown as { storage_key: string }[];
   for (const r of rows) await remove(r.storage_key).catch(() => {});
 }
 
@@ -266,9 +271,10 @@ export async function unpublishStory(userId: string, workId: unknown): Promise<S
   return { ok: true };
 }
 
-/** 작품을 지우기 전에: 게시용 사본을 지운다 (줄은 작품을 따라 지워진다) */
+/** 작품을 지우기 전에: 공개 승인본을 내리고 게시용 사본을 지운다 (스토리 줄은 작품을 따라 지워진다) */
 export async function dropWorkStory(userId: string, workId: string) {
   if (!isUuid(workId) || !(await ownedWork(userId, workId))) return;
+  await retireWork(userId, workId);
   const r = await storyRow(workId);
   if (r) await dropCopies(userId, r.published_media_ids);
 }
@@ -323,6 +329,8 @@ const notBlocked = (viewerId: string | null) => (viewerId ? sql` and not ${block
 export async function seriesNav(viewerId: string | null, workId: string, ownerId: string, seriesId?: string): Promise<SeriesNav | null> {
   if (seriesId !== undefined && !isUuid(seriesId)) return null;
   const which = seriesId ? sql`s.id = ${seriesId} and (s.visibility <> 'private'${viewerId === ownerId ? sql` or true` : sql``})` : sql`s.visibility = 'public'`;
+  // 전시관이 공개 보류면 그 시리즈 · 전시 화면은 주인 말고 열리지 않는다 (lib/creator-works shownCreator) — 연결도 내지 않는다
+  if (viewerId !== ownerId && await held(ownerId)) return null;
   const [s] = await db.execute(sql`select s.id, s.title, (select cm.storage_key from media cm where cm.id = s.cover_media_id and cm.owner_id = s.owner_id) as cover
     from series s join series_works sw on sw.series_id = s.id
     where sw.project_id = ${workId} and s.owner_id = ${ownerId} and ${which} order by s.created_at, s.id limit 1`) as unknown as { id: string; title: string; cover: string | null }[];
@@ -356,7 +364,7 @@ export async function storyRelated(viewerId: string | null, workId: string, owne
           where x2.exhibition_id = e.id and pr.owner_id = e.owner_id and ${projectPublic()} order by x2.position limit 1)
       ) as cover
     from exhibitions e join exhibits x on x.exhibition_id = e.id join projects pr on pr.id = x.project_id
-    where x.project_id = ${workId} and e.owner_id = ${ownerId} and e.visibility = 'public' and ${projectReachable()}${notBlocked(viewerId)}
+    where x.project_id = ${workId} and e.owner_id = ${ownerId} and e.visibility = 'public' and ${projectReachable()}${notBlocked(viewerId)}${viewerId === ownerId ? sql`` : sql` and not ${profileHeld(sql`e.owner_id`)}`}
       and not (e.mode = 'page' and e.ended_behavior = 'notice' and e.ends_on is not null and e.ends_on < ${today()})
     order by e.starts_on desc nulls last limit 3`) as unknown as { id: string; title: string; starts_on: string | null; ends_on: string | null; page: boolean; cover: string | null }[];
   return {
@@ -404,9 +412,9 @@ export type StoryStudio = {
 /** S03 · S04. 작품 주인만 (Media Lab의 숨은 작품은 아니다) */
 export async function storyStudio(userId: string, workId: string): Promise<StoryStudio | null> {
   if (!(await ownedWork(userId, workId))) return null;
-  const [w] = await db.execute(sql`select pr.title, pr.status, pr.visibility, pr.hidden_at, extract(year from coalesce(pr.published_at, pr.created_at))::int as year,
+  const [w] = await db.execute(sql`select pr.title, pr.status, pr.visibility, pr.hidden_at, pr.public_hold, extract(year from coalesce(pr.published_at, pr.created_at))::int as year,
       ${cover(sql`pr.cover_media_id`)} as cover, (select p.display_name from profiles p where p.user_id = pr.owner_id) as creator
-    from projects pr where pr.id = ${workId}`) as unknown as { title: string; status: string; visibility: string; hidden_at: unknown; year: number; cover: string | null; creator: string | null }[];
+    from projects pr where pr.id = ${workId}`) as unknown as { title: string; status: string; visibility: string; hidden_at: unknown; year: number; cover: string | null; creator: string | null; public_hold: boolean }[];
   const row = await storyRow(workId);
   const saved = row ? read(row.draft) : EMPTY_STORY;
   const draft = story3dOn() ? saved : withoutSpace(saved);
@@ -421,7 +429,7 @@ export async function storyStudio(userId: string, workId: string): Promise<Story
   const ids = [...new Set([...gallery.map((g) => g.id), ...used.images, ...used.videos, ...viewpoints.map((v) => v.mediaId)])];
   const rows = (await mediaRows(ids, userId)).filter((r) => still(r) || r.mime.startsWith('video/'));
   return {
-    work: { id: workId, title: w!.title, creator: w!.creator ?? '', year: w!.year, cover: w!.cover ? mediaUrl(w!.cover) : null, audience: w!.status !== 'published' || w!.visibility === 'private' || w!.hidden_at ? 'private' : w!.visibility === 'unlisted' ? 'unlisted' : 'public' },
+    work: { id: workId, title: w!.title, creator: w!.creator ?? '', year: w!.year, cover: w!.cover ? mediaUrl(w!.cover) : null, audience: w!.status !== 'published' || w!.visibility === 'private' || w!.hidden_at || w!.public_hold ? 'private' : w!.visibility === 'unlisted' ? 'unlisted' : 'public' },
     draft, version: row?.version ?? 0,
     publishedAt: row?.published && row.published_at ? new Date(row.published_at).toISOString() : null,
     differs: !!row?.published && await changeOf(userId, workId, row, db) === 'changed',

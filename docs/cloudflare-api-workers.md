@@ -122,6 +122,29 @@ scripts/worker-image-context.sh && (cd apps/jobs-runner && pnpm exec wrangler de
 ```
 
 - 마이그레이션이 있으면 배포 전에 Supabase에 먼저 적용해요 (`DATABASE_URL`은 세션 풀러 주소). 새 표가 생기면 `anon` · `authenticated` 권한이 없는지 확인해요.
+- `SERVICE_PHASE=CBT`를 한 번이라도 켠 뒤에는 `0080` 마이그레이션 이전 버전으로 롤백하지 않아요. 옛 코드는 공개 보류(`public_hold`)를 몰라서 보류한 작품이 누구에게나 보여요.
+- 단계를 `CBT`에서 `OBT` · `RELEASE`로 바꾸고 몇 분 뒤에, 보류가 빠진 것이 없는지 아래 조회를 돌려요. 결과가 없어야 해요 (주인이 직접 해제한 것은 `audit_log`와 견줘 빼고 봐요).
+
+  ```sql
+  with c as (
+    select e.id, e.observed_at, e.kept_ids, n.observed_at + interval '10 minutes' as until
+    from service_phase_log e
+    join lateral (select observed_at from service_phase_log where id > e.id order by id limit 1) n on true
+    where e.to_phase = 'CBT' and n.observed_at - e.observed_at > interval '10 minutes'
+    order by e.id desc limit 1
+  ), recorded as (
+    select pu.target_kind, pu.target_id from publications pu, c
+    where pu.submitted_at < c.until and greatest(pu.submitted_at, pu.reviewed_at, pu.withdrawn_at) >= c.observed_at
+  )
+  select 'work' as kind, pr.id from projects pr, c
+  where not pr.public_hold and (
+    (pr.status = 'published' and pr.id <> all(c.kept_ids) and pr.published_at < c.until)
+    or exists (select 1 from recorded r where r.target_kind = 'work' and r.target_id = pr.id))
+  union all
+  select 'creator', pf.user_id from profiles pf
+  where not pf.public_hold and exists (select 1 from recorded r where r.target_kind = 'creator' and r.target_id = pf.user_id);
+  ```
+
 - DB 백업은 자동이 아니에요. Supabase 요금제의 백업을 확인하거나 `pg_dump`를 정해 둔 곳에 보관해요.
 - 모사 서버: `gh workflow run deploy.yml --ref main -f mode=status`(상태) · `-f mode=bl-turn`(갱신).
 

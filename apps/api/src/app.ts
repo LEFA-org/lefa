@@ -10,6 +10,7 @@ import { mediaLabOn, mediaV2On } from './lib/media-v2';
 import { photoModeOn } from './lib/photo-mode';
 import { LIMITS, rateLimited, SLOW_DOWN } from './lib/limits';
 import { idempotent } from './lib/idempotency';
+import { gate } from './lib/gate';
 import { ABUSE_LIMITS } from './lib/abuse-limits-config';
 import { authed } from './routes/litor/auth';
 import { redact } from './lib/env';
@@ -46,6 +47,7 @@ import * as uploads from './routes/uploads';
 import * as opsBricklink from './routes/ops-bricklink';
 import * as mediaOutput from './routes/media-output';
 import * as feedbackFile from './routes/feedback-file';
+import * as publicFiles from './routes/public-files';
 
 // 웹이 부를 수 있는 액션 묶음 (각 파일의 내보낸 async 함수 — Next의 서버 액션과 같은 범위)
 const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
@@ -97,10 +99,18 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   'media-outputs': () => (mediaV2On() ? import('./actions/media-outputs') : Promise.resolve({})), // Media Lab 결과를 계정에 보관 (꺼져 있으면 없다)
   'photo-results': () => (photoModeOn() ? import('./actions/photo-results') : Promise.resolve({})), // Photo Mode 촬영 결과 보관 · 작품에 사용 (꺼져 있으면 없다)
   'ops-media': () => import('./actions/ops-media'), // Ops › Media (IA-22): staff만 — 작업 취소 · 끊김 · 변환 취소
+  // CBT · OBT: 참여 권한 · 대기 신청 · 공개 승인
+  cbt: () => import('./actions/cbt'),
+  waitlist: () => import('./actions/waitlist'),
+  'ops-waitlist': () => import('./actions/ops-waitlist'),
+  publication: () => import('./actions/publication'),
+  'publication-review': () => import('./actions/publication-review'),
 };
 
 const app = new Hono();
 app.use('*', (c, next) => runInRequest(c, next));
+// 서비스 단계 (CBT · OBT): 누가 무엇을 열 수 있는지 (lib/gate). 본문 크기 확인 · idempotent보다 앞이어야 한다
+app.use('*', gate);
 
 const reply = (c: Context, body: Envelope, status = 200) => c.body(encode(body), status as 200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
 
@@ -275,6 +285,9 @@ app.post('/api/uploads/:id/complete', route(uploads.COMPLETE));
 app.delete('/api/uploads/:id', route(uploads.ABORT));
 app.post('/api/import/:id/archive', (c) => (c.req.header('x-lefa-rpc') === '1' ? route(importArchive.POST)(c) : c.text('Forbidden', 403)));
 app.get('/files/*', route(files.GET, (c) => ({ key: splat(c, /^\/files\//) })));
+// 승인 스냅샷의 파일 (CBT · OBT — routes/public-files.ts)
+app.get('/api/public/files/:pubId/model/:name', route(publicFiles.MODEL));
+app.get('/api/public/files/:pubId/:mediaId', route(publicFiles.MEDIA));
 // 검색엔진 (S1): 웹이 이 두 주소를 그대로 넘긴다
 app.get('/robots.txt', route(seo.ROBOTS));
 app.get('/sitemap.xml', route(seo.SITEMAP));

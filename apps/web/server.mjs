@@ -5,17 +5,20 @@ import { Hono } from 'hono';
 import { createRequestHandler } from 'react-router';
 import { withClientIp } from './client-ip.mjs';
 import { deniedHeaders, securityHeaders } from './security-headers.mjs';
+import { SITE_HEADER, siteOfHost, withSiteCache } from './site.mjs';
 
 const api = process.env.API_ORIGIN ?? 'http://127.0.0.1:3100';
 const handler = createRequestHandler(() => import('./build/server/index.js'), 'production');
 const app = new Hono();
 const SECURITY = securityHeaders();
+// 들어온 도메인 (lefa.pics = main, BETA_URL의 호스트 = beta)
+const siteOf = (c) => siteOfHost(new URL(c.req.url).host, process.env.BETA_URL);
 // 모든 응답에 보안 헤더, 막힌 응답에는 색인 · 저장 금지도 (API가 이미 정한 값은 그대로 둔다)
 app.use('*', async (c, next) => {
   await next();
   const res = c.res; const h = new Headers(res.headers);
   for (const [k, v] of Object.entries({ ...SECURITY, ...deniedHeaders(res.status) })) if (!h.has(k)) h.set(k, v);
-  c.res = new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+  c.res = withSiteCache(new Response(res.body, { status: res.status, statusText: res.statusText, headers: h }), siteOf(c), process.env.SERVICE_PHASE);
 });
 
 const proxy = (c) => {
@@ -26,6 +29,7 @@ const proxy = (c) => {
   if (!headers.has('x-forwarded-proto')) headers.set('x-forwarded-proto', u.protocol.replace(':', ''));
   // 요청한 사람의 IP (API의 횟수 제한 · 방문자 키가 쓴다). 요청에 적혀 온 x-forwarded-for는 믿지 않고 client-ip.mjs가 정한 값 하나만 넘긴다
   const safe = withClientIp(c.env?.incoming?.socket?.remoteAddress, headers); headers.set('x-forwarded-for', safe.get('x-forwarded-for')); for (const h of ['x-real-ip', 'forwarded', 'true-client-ip', 'cf-connecting-ip']) headers.delete(h);
+  headers.set(SITE_HEADER, siteOf(c)); // 요청에 적혀 온 값은 버린다
   return fetch(api + u.pathname + u.search, { method: c.req.method, headers, body: c.req.raw.body, duplex: 'half', redirect: 'manual' });
 };
 app.all('/api/*', proxy);

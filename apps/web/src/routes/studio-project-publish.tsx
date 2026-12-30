@@ -6,6 +6,7 @@ import { setProjectVisibility } from '@/actions/studio';
 import { publishWork, saveWorkDraft, unpublishWork } from '@/actions/work-draft';
 import Link from '@/components/Link';
 import { LinkButton } from '@/components/LinkButton';
+import { ApprovalNotice } from '@/components/publication/ApprovalNotice';
 import { StoryInvite } from '@/components/story/start/StoryInvite';
 import { apiClientLoader } from '@/lib/api';
 import { useT, type T } from '@/lib/i18n';
@@ -27,7 +28,7 @@ type Data = Awaited<ReturnType<typeof load>>;
 type Audience = 'private' | 'unlisted' | 'public';
 
 export default function StudioProjectPublish() {
-  const { state, page } = useLoaderData<typeof clientLoader>();
+  const { state, page, approval } = useLoaderData<typeof clientLoader>();
   const t = useT(); const router = useRouter(); const { toast } = useToast();
   const published = state.status === 'published';
   const [picked, setPicked] = useState<Audience>(state.visibility === 'unlisted' ? 'unlisted' : 'public');
@@ -118,6 +119,8 @@ export default function StudioProjectPublish() {
         </div>
         <LinkButton href={preview} variant="secondary" icon={<Eye size={16} />}>{t(published ? 'Preview after replacing' : 'Preview as a visitor')}</LinkButton>
       </div>
+
+      {approval && <ApprovalNotice projectId={state.id} approval={approval} />}
 
       <div role="status" className="lf-stack">
         {stale && <Alert tone="warning" title={t('This work changed after you opened this page. Check it again.')}>{t('Nothing was published. What you see now is the latest.')}</Alert>}

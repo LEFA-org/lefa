@@ -1,14 +1,15 @@
 import { execSync } from 'node:child_process';
 import { reactRouter } from '@react-router/dev/vite';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { securityHeaders } from './security-headers.mjs';
+import { SITE_HEADER, siteOfHost } from './site.mjs';
 
 // API(Hono)는 따로 뜬다. 개발 중에는 같은 주소로 보이게 /api · /files · /out · /og · /i를 넘긴다 (쿠키가 같은 출처로 오간다)
 const target = process.env.API_ORIGIN ?? 'http://127.0.0.1:3100';
 // 브라우저가 본 주소를 API에 알려 준다 — Google 로그인 돌아올 주소 등은 이것으로 만든다
 const api = { target, configure: (proxy: { on: (e: 'proxyReq', f: (p: { setHeader: (k: string, v: string) => void }, req: { headers: Record<string, string | string[] | undefined>; socket?: { remoteAddress?: string } }) => void) => void }) => {
-  proxy.on('proxyReq', (p, req) => { if (typeof req.headers.host === 'string') p.setHeader('x-forwarded-host', req.headers.host); p.setHeader('x-forwarded-proto', req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'); if (req.socket?.remoteAddress) p.setHeader('x-forwarded-for', req.socket.remoteAddress); });
+  proxy.on('proxyReq', (p, req) => { p.setHeader(SITE_HEADER, siteOfHost(req.headers.host as string | undefined, process.env.BETA_URL)); if (typeof req.headers.host === 'string') p.setHeader('x-forwarded-host', req.headers.host); p.setHeader('x-forwarded-proto', req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'); if (req.socket?.remoteAddress) p.setHeader('x-forwarded-for', req.socket.remoteAddress); });
 } };
 // 개발 서버도 운영과 같은 보안 헤더를 붙인다 — E2E가 CSP에 걸리는 것을 미리 잡는다
 const devSecurity = (): Plugin => ({ name: 'lefa-security-headers', configureServer(server) { const h = securityHeaders({ dev: true }); server.middlewares.use((_req, res, next) => { for (const [k, v] of Object.entries(h)) res.setHeader(k, v); next(); }); } });
@@ -30,7 +31,11 @@ const cloudflareHeaders = (): Plugin => ({
 });
 // 피드백에 함께 적는 서비스 버전 (빌드한 커밋). git이 없으면 'unknown'
 const version = (() => { try { return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return 'unknown'; } })();
-export default defineConfig(async () => ({
+export default defineConfig(async ({ mode }) => {
+  // 로컬 beta(beta.localhost:3000): 루트 .env의 BETA_URL만 읽는다 (프록시 · SSR이 도메인을 가리는 데 쓴다)
+  const beta = loadEnv(mode, fileURLToPath(new URL('../..', import.meta.url)), 'BETA_URL').BETA_URL;
+  if (beta) process.env.BETA_URL ??= beta;
+  return {
   define: { __APP_VERSION__: JSON.stringify(process.env.APP_VERSION || version) },
   plugins: [
     ...(cloudflareTarget ? [(await import('@cloudflare/vite-plugin')).cloudflare({ viteEnvironment: { name: 'ssr' } }), cloudflareHeaders()] : []),
@@ -48,4 +53,5 @@ export default defineConfig(async () => ({
   // .ts.net: tailscale serve(HTTPS)로 밖에서 볼 때 허용한다
   server: { allowedHosts: ['.ts.net'], proxy: { '/api': api, '/files': api, '/robots.txt': api, '/sitemap.xml': api, '^/out/': api, '^/og/': api, '^/i/': api } },
   ssr: { noExternal: ['ultima-ds', '@lefa/viewer', '@lefa/model-package'] },
-}));
+};
+});

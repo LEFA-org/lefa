@@ -9,7 +9,7 @@ import { firstDraft, frozenChanged, galleryBase, portfolioRow } from '@api/lib/p
 import { profileByHandle } from '@api/lib/queries/creators';
 import { latestCover } from '@api/lib/queries/projects';
 import { mediaUrl } from '@api/lib/storage';
-import { projectListed, projectPublished, studioWork } from '@api/lib/visibility';
+import { projectChosen, projectPublished, studioWork } from '@api/lib/visibility';
 import { toneFor } from '@api/lib/view';
 
 /** 대표 작품 고르기 (PF02)에 보이는 상태: 목록에 공개한 것만 고를 수 있다 */
@@ -22,8 +22,8 @@ export async function load() {
   const ids = [p!.avatarMediaId, p!.coverMediaId].filter((x): x is string => !!x);
   const keys = new Map(ids.length ? (await db.select({ id: media.id, key: media.storageKey }).from(media).where(inArray(media.id, ids))).map((m) => [m.id, mediaUrl(m.key)]) : []);
   const img = (id: string | null) => (id ? keys.get(id) ?? null : null);
-  // 내 작품 전부 (보관한 것 빼고). 고를 수 있는 것 · 순서에 넣는 것은 목록에 공개한 것(listed)만
-  const rows = await db.execute(sql`select pr.id, pr.title, pr.category, pr.status, pr.visibility, ${projectListed()} as listed, ${projectPublished()} as published,
+  // 내 작품 전부 (보관한 것 빼고). 고를 수 있는 것 · 순서에 넣는 것은 목록에 공개한 것(listed)만 — 주인 화면이라 공개 보류는 보지 않는다
+  const rows = await db.execute(sql`select pr.id, pr.title, pr.category, pr.status, pr.visibility, ${projectChosen()} as listed, ${projectPublished()} as published,
       (select m.storage_key from media m where m.id = coalesce(pr.published_cover_media_id, pr.cover_media_id)) as cover
     from projects pr where pr.owner_id = ${v.id} and pr.status <> 'archived' and ${studioWork()} order by coalesce(pr.published_at, pr.updated_at) desc limit 200`) as unknown as { id: string; title: string; category: string; status: string; visibility: string; listed: boolean; published: boolean; cover: string | null }[];
   const works = rows.map((r) => ({

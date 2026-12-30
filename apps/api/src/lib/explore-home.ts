@@ -10,7 +10,7 @@ import { workViews } from './queries/work-facets';
 import { mediaUrl } from './storage';
 import { parseStory, POINT_TYPES, type StoryDoc, type StoryFocus } from './story-config';
 import type { FeedPostData } from './view';
-import { blockedBetween, projectPublic } from './visibility';
+import { blockedBetween, profileHeld, projectPublic } from './visibility';
 
 export type WorkFilters = { topic?: string; made?: ProductionMethod };
 /** 주소의 topic · made. 목록 밖의 값은 버린다 */
@@ -117,7 +117,7 @@ async function worlds(viewerId: string | null): Promise<World[]> {
       (array_agg(wc.storage_key order by w.position) filter (where wc.storage_key is not null))[1] as work_cover
     from series s join profiles p on p.user_id = s.owner_id join series_works w on w.series_id = s.id
     join projects pr on pr.id = w.project_id and pr.owner_id = s.owner_id left join media wc on wc.id = pr.published_cover_media_id
-    where s.visibility = 'public' and ${projectPublic()} and ${notUnderReview} and ${notBlocked(viewerId, sql`s.owner_id`)}
+    where s.visibility = 'public' and not p.public_hold and ${projectPublic()} and ${notUnderReview} and ${notBlocked(viewerId, sql`s.owner_id`)}
     group by s.id, p.user_id order by s.updated_at desc limit 2`) as unknown as { id: string; title: string; owner_id: string; handle: string | null; maker: string; works: number; cover: string | null; work_cover: string | null }[];
   return rows.map((r) => {
     const key = r.cover ?? r.work_cover;
@@ -135,7 +135,7 @@ async function onShow(viewerId: string | null): Promise<OnShow | null> {
     join projects pr on pr.id = x.project_id and pr.owner_id = e.owner_id left join media wc on wc.id = pr.published_cover_media_id
     where e.mode = 'page' and e.visibility = 'public' and (e.starts_on is not null or e.ends_on is not null)
       and (e.starts_on is null or e.starts_on <= ${day}::date) and (e.ends_on is null or e.ends_on >= ${day}::date)
-      and ${projectPublic()} and ${notUnderReview} and ${notBlocked(viewerId, sql`e.owner_id`)}
+      and ${projectPublic()} and not ${profileHeld(sql`e.owner_id`)} and ${notUnderReview} and ${notBlocked(viewerId, sql`e.owner_id`)}
     group by e.id order by e.starts_on desc nulls last limit 1`) as unknown as { id: string; title: string; starts_on: string | null; ends_on: string | null; venue: string; works: number; photo: string | null; work_cover: string | null }[];
   if (!r) return null;
   const key = r.photo ?? r.work_cover;
