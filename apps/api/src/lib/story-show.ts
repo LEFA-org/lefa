@@ -22,8 +22,8 @@ export const SHOW_CONFIG = {
       build: { x: 0.03, y: 0.09, w: 0.94, h: 0.45 }, free: { x: 0.03, y: 0.22, w: 0.94, h: 0.48 }, exhibit: { x: 0.03, y: 0.08, w: 0.94, h: 0.4 },
     },
   },
-  /** 첫 화면: 모델 틀은 작품명 아래에서 시작한다. overlap = 작품명 밑을 덮는 정도, minH = 틀의 가장 작은 높이 (화면 높이에 대한 비율) */
-  heroTitle: { overlap: 0.02, minH: 0.28 },
+  /** 첫 화면: 모델 틀은 작품명 아래에서 시작한다. gap = 작품명과 띄우는 정도 (p · g의 아래 획에 닿지 않게), minH = 틀의 가장 작은 높이 (화면 높이에 대한 비율) */
+  heroTitle: { gap: 0.03, minH: 0.28 },
   /** 손가락이 가로로 이만큼(px) 가면 직접 돌리기 — 세로 스크롤은 세지 않는다 */
   dragPx: 10,
   /** 직접 보는 중에 이만큼(px) 스크롤하면 연출로 돌아간다 */
@@ -33,7 +33,7 @@ export const SHOW_CONFIG = {
 /** 첫 화면의 틀: 작품명(몇 줄이든)을 가리지 않게 그 아래부터. titleBottom = 작품명 아래 끝 (화면 높이에 대한 비율) */
 export function belowTitle(frame: Rect, titleBottom: number): Rect {
   const bottom = frame.y + frame.h;
-  const y = Math.max(0, Math.min(bottom - SHOW_CONFIG.heroTitle.minH, titleBottom - SHOW_CONFIG.heroTitle.overlap));
+  const y = Math.max(0, Math.min(bottom - SHOW_CONFIG.heroTitle.minH, titleBottom + SHOW_CONFIG.heroTitle.gap));
   return { ...frame, y, h: bottom - y };
 }
 
