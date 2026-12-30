@@ -333,6 +333,32 @@ export default {
     await shot(p, 'scene');
     await saved(p);
 
+    // 11b. 고른 장면과 재생 헤드의 장면이 다를 때: 눌러서 다른 장면이 지워지면 안 된다.
+    // 툴바는 미리보기 위에 뜨므로, 미리보기가 고른 장면을 보여 줄 때만 뜬다 (이름 · 그림 · 단추의 대상이 같은 장면)
+    const blocks = p.getByTestId('tl-scene');
+    const sceneRows = () => blocks.evaluateAll((els) => els.map((x) => ({ id: x.dataset.scene, name: x.querySelector('.lf-clamp1').textContent })));
+    const shows = (sid) => p.waitForFunction((v) => document.querySelector('[data-testid="editor-preview"]')?.getAttribute('data-scene') === v, sid, { timeout: 5000 });
+    const count = (n) => p.waitForFunction((v) => document.querySelectorAll('[data-testid="tl-scene"]').length === v, n, { timeout: 5000 });
+    const rows = await sceneRows();
+    expect(rows.length >= 2 && rows[0].name !== rows[1].name, `this check needs two differently named scenes: ${JSON.stringify(rows)}`);
+    await blocks.nth(0).click(); await shows(rows[0].id);
+    await p.getByRole('button', { name: 'Next scene' }).click(); await shows(rows[1].id);
+    expect(await blocks.nth(0).getAttribute('aria-selected') === 'true', 'moving the playhead changed the selected scene');
+    if (await stb.count()) {
+      const said = await stb.getAttribute('aria-label');
+      await stb.getByTestId('sel-delete').click(); await count(rows.length - 1);
+      const left = (await sceneRows()).map((x) => x.id);
+      expect(false, `the preview shows "${rows[1].name}" and the toolbar says "${said}", but its Delete removed "${rows.find((x) => !left.includes(x.id)).name}"`);
+    }
+    expect(await p.getByTestId('scene-selected').count() === 0, 'the preview is outlined as selected while it shows another scene');
+    // 고른 장면으로 돌아오면 다시 뜨고, 이름의 장면이 지워진다
+    await p.getByRole('button', { name: 'Previous scene' }).click(); await shows(rows[0].id); await stb.waitFor();
+    expect(await stb.getAttribute('aria-label') === `Actions for ${rows[0].name}`, `the toolbar does not name the scene on screen: ${await stb.getAttribute('aria-label')}`);
+    await stb.getByTestId('sel-delete').click(); await count(rows.length - 1);
+    expect((await sceneRows()).every((x) => x.id !== rows[0].id), `Delete did not remove "${rows[0].name}"`);
+    await undo(p); await count(rows.length);
+    await saved(p);
+
     // 12. 라이트 테마에서도 같은 어두운 편집기 — axe (글자를 고른 상태)
     const storageState = await p.context().storageState();
     const light = await b.newContext({ storageState, viewport: { width: 1440, height: 900 } });
@@ -378,6 +404,24 @@ export default {
     const small2 = await m.evaluate(() => [...document.querySelectorAll('[data-testid="phone-selection-bar"] button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width < 44 || r.height < 44; }).length);
     expect(small2 === 0, 'the phone scene toolbar has targets smaller than 44px');
     await shot(m, 'phone-scene');
+    // 폰: 아래 툴바는 고른 장면의 이름을 말한다. 재생 헤드가 다른 장면에 있으면 Split이 그 장면을 나누므로 꺼 둔다
+    const bar = m.getByTestId('phone-selection-bar'); const strip = m.getByTestId('phone-scene');
+    const names = async () => (await strip.allTextContents()).map((x) => x.replace(/^\d+\. /, ''));
+    const phoneShows = (sid) => m.waitForFunction((v) => document.querySelector('[data-testid="editor-preview"]')?.getAttribute('data-scene') === v, sid, { timeout: 5000 });
+    const list = await names();
+    await strip.nth(1).tap(); await phoneShows(rows[1].id);
+    await strip.nth(0).tap(); await phoneShows(rows[0].id);
+    await m.getByRole('button', { name: 'Next scene' }).tap(); await phoneShows(rows[1].id);
+    expect(await bar.locator('b').textContent() === list[0], `the phone bar should name the selected scene "${list[0]}": ${await bar.locator('b').textContent()}`);
+    if (!(await m.getByTestId('sel-split').isDisabled())) {
+      // 장면 한가운데로 옮겨 눌러 본다 (끝에서는 나눌 수 없다)
+      const mid = await m.getByTestId('editor-scrub').evaluate((el) => Number(el.value)) + 20; await scrub(m, mid);
+      await m.getByTestId('sel-split').tap(); await m.waitForTimeout(500);
+      expect(false, `the phone bar says "${list[0]}" but its Split changed the scenes to ${JSON.stringify(await names())}`);
+    }
+    await m.getByTestId('sel-delete').tap();
+    await m.waitForFunction((n) => document.querySelectorAll('[data-testid="phone-scene"]').length === n, list.length - 1, { timeout: 5000 });
+    expect((await names()).join() === list.slice(1).join(), `the phone bar's Delete should remove "${list[0]}": ${JSON.stringify(await names())}`);
     await phone.close();
 
     // 14. 정리

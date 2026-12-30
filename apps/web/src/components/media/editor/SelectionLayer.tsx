@@ -90,6 +90,8 @@ export function SelectionLayer({ snapshot: s, overlays, box: d, frame, edit, com
   const selectedId = sel?.kind === 'clip' ? sel.id : null;
   const scene = [...s.scenes].sort((a, b) => a.order - b.order).find((x) => frame < x.startFrame + x.durationFrames) ?? s.scenes[s.scenes.length - 1] ?? null;
   const toScene = () => { if (scene) edit.select({ kind: 'scene', id: scene.id }); };
+  // 고른 장면이 지금 보이는 장면일 때만 테두리 · 툴바를 얹는다. 재생 헤드가 다른 장면에 가 있으면 그 그림 위의 Delete · Duplicate가 안 보이는 고른 장면을 고친다 (클립 툴바도 그 클립이 보일 때만 뜬다)
+  const sceneShown = sel?.kind === 'scene' && sel.id === scene?.id;
   const report = (r: Parameters<NonNullable<PreviewEdit['report']>>[0]) => { edit.report?.(r); };
 
   const rect = () => root.current!.getBoundingClientRect();
@@ -265,10 +267,10 @@ export function SelectionLayer({ snapshot: s, overlays, box: d, frame, edit, com
     const above = topY - 12 - tbSize.h >= 0;
     const cx = clamp((Math.min(...xs) + Math.max(...xs)) / 2, tbSize.w / 2 + 4, d.width - tbSize.w / 2 - 4);
     tbStyle = { left: cx, top: above ? topY - 12 - tbSize.h : Math.min(d.height - tbSize.h - 4, bottomY + 12) };
-  } else if (sel?.kind === 'scene') {
+  } else if (sceneShown) {
     tbStyle = { left: d.width / 2, top: 8 };
   }
-  const showToolbar = !dock && !dragging && (!!cur || sel?.kind === 'scene');
+  const showToolbar = !dock && !dragging && (!!cur || sceneShown);
 
   // 숨긴 줄의 고른 클립: 그려지지 않으니 점선 자리표시만
   const hiddenSel = (() => {
@@ -286,7 +288,7 @@ export function SelectionLayer({ snapshot: s, overlays, box: d, frame, edit, com
 
   return (
     <div ref={root} className="lf-mle-txt-handles lf-mle-sel-root" style={{ width: d.width, height: d.height, ['--touch' as string]: `${touch}px`, ['--gap' as string]: `${DIRECT_CONFIG.handle.rotateGapPx}px`, ['--rotate' as string]: `${DIRECT_CONFIG.handle.rotateVisualPx}px` }} data-compact={compact || undefined} data-dragging={dragging || undefined} data-testid="selection-layer">
-      {sel?.kind === 'scene' && <div className="lf-mle-sel-scene" aria-hidden data-testid="scene-selected" />}
+      {sceneShown && <div className="lf-mle-sel-scene" aria-hidden data-testid="scene-selected" />}
       {outside && !dragging && <div className="lf-mle-sel-tint" aria-hidden data-testid="safe-tint"><div style={{ left: safe.x * d.width, top: safe.y * d.height, width: safe.w * d.width, height: safe.h * d.height }} /></div>}
       {items.map(({ o, hit, ext }) => {
         const isSel = o.clipId === selectedId; const locked = hit.tr.locked || hit.c.locked; const text = o.kind === 'text';
