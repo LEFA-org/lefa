@@ -44,7 +44,7 @@ export const STORY_SPACE_LIMITS = {
   parts: 200,
   /** 블록당 장면 (사진 장면 + 연결한 포인트) */
   blockScenes: 12,
-  holdMs: [2000, 30_000], holdDefaultMs: 6000,
+  holdMs: [2000, 30_000], holdDefaultMs: 8000,
   transitionMs: [0, 5000], transitionDefaultMs: 800,
   dim: [0, 0.9], dimDefault: 0.6,
   /** 카메라 좌표의 절댓값 상한 · 화각 · 기울기 */
@@ -59,7 +59,7 @@ export const STORY_SPACE_LIMITS = {
 
 /** 편집 화면의 고르는 값 (ms). 저장은 STORY_SPACE_LIMITS 범위 안이면 된다 — 다른 값이 저장돼 있으면 그 값도 함께 보여 준다 */
 export const SCENE_PRESETS = {
-  holdMs: [4000, 8000, 10_000], holdDefaultMs: 8000,
+  holdMs: [4000, 8000, 10_000], holdDefaultMs: STORY_SPACE_LIMITS.holdDefaultMs,
   transitionMs: [400, 800, 1600],
   /** 강조 색 (null = 부품의 원래 색). 이름은 화면의 번역 키 */
   colors: [[null, 'Original color'], ['#ff7a1a', 'Orange'], ['#2f7bff', 'Blue'], ['#1fa463', 'Green'], ['#ffffff', 'White']],

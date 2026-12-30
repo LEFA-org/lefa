@@ -207,7 +207,7 @@ describe('edit actions', () => {
   it('edits the tour and the public display', () => {
     let d = ok(s.removeTour(doc()));
     d = ok(s.setTourSteps(d, ['p2', 'p1']));
-    expect(d.tour).toEqual({ enabled: false, start: null, steps: [{ pointId: 'p2', holdMs: 6000, transitionMs: 800 }, { pointId: 'p1', holdMs: 6000, transitionMs: 800 }] });
+    expect(d.tour).toEqual({ enabled: false, start: null, steps: [{ pointId: 'p2', holdMs: 8000, transitionMs: 800 }, { pointId: 'p1', holdMs: 8000, transitionMs: 800 }] });
     d = ok(s.setStepTiming(d, 'p2', { holdMs: 3000 }));
     d = ok(s.setTourSteps(d, ['p1', 'p2']));
     expect(d.tour!.steps[1]).toEqual({ pointId: 'p2', holdMs: 3000, transitionMs: 800 });

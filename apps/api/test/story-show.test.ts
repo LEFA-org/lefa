@@ -20,7 +20,7 @@ describe('showScenes', () => {
     const scenes = showScenes(space, files);
     expect(scenes.map((s) => s.id)).toEqual(['p1', 'p2', 'p3']);
     expect(scenes[0]!.live).toEqual(live);
-    expect(scenes[1]).toEqual({ id: 'p2', title: 'Title p2', description: '', alt: '', image: { url: '/files/p2.png', width: 800, height: 600 }, holdMs: 6000, transitionMs: 800 });
+    expect(scenes[1]).toEqual({ id: 'p2', title: 'Title p2', description: '', alt: '', image: { url: '/files/p2.png', width: 800, height: 600 }, holdMs: 8000, transitionMs: 800 });
   });
 
   it('has no scene without a space', () => expect(showScenes(undefined, {})).toEqual([]));
