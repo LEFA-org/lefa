@@ -52,3 +52,14 @@ describe('setFrame', () => {
     expect(half).toBeCloseTo(Math.tan((30 * Math.PI) / 360) * 2, 6);
   });
 });
+
+describe('partCorners', () => {
+  it('gives the eight corners of every part where it is drawn', async () => {
+    const { viewer: v } = await makeViewer<ModelViewer>(ModelViewer);
+    const c = v.partCorners();
+    expect(c).toHaveLength(5 * 8);
+    // 바퀴 (±20, 0, ±20)에 8짜리 상자, 차체 (0, 10, 0)에 30×8×30
+    expect([0, 1, 2].map((i) => Math.round(Math.max(...c.map((p) => p[i]!))))).toEqual([24, 14, 24]);
+    expect([0, 1, 2].map((i) => Math.round(Math.min(...c.map((p) => p[i]!))))).toEqual([-24, -4, -24]);
+  });
+});

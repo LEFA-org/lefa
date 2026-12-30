@@ -166,6 +166,21 @@ describe('applyScene / restoreScene (R17)', () => {
     expect(outlines).toEqual([1]);
   });
 
+  it('without a chosen colour the picked parts keep their own colour; with one they are tinted', async () => {
+    const { viewer: v } = await setup();
+    const own = colorOf(v, 0);
+    v.applyScene({ ...oneWheel, color: undefined });
+    expect(colorOf(v, 0)).toEqual(own);
+    v.applyScene(oneWheel);
+    expect(colorOf(v, 0)).not.toEqual(own);
+    v.applyScene({ ...oneWheel, color: undefined });
+    expect(colorOf(v, 0)).toEqual(own);
+    // 장면 보기가 아닌 강조(Media Lab)는 그대로 살짝 밝게
+    v.restoreScene();
+    v.setInstanceStates(null, { ids: [WHEELS[0]!], dimOthers: 0, amount: 1 });
+    expect(colorOf(v, 0)[0]).toBeGreaterThan(own[0]!);
+  });
+
   it('restores camera, visibility, materials and selection exactly', async () => {
     const { viewer: v, step } = await setup();
     v.setCamera(FRONT); v.setRoll(10); step(); v.autoRotate = false; v.selectMany([WHEELS[3]!]); v.setHot([WHEELS[2]!]); v.setOrthographic(true, { zoom: 2 });

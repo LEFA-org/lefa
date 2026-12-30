@@ -48,7 +48,7 @@ export function Author({ author, work, next }: { author: ShowData['author']; wor
         </div>
       </div>
       {next && (
-        <Link href={`/projects/${next.id}/show`} className="lf-showp__next">
+        <Link href={`/projects/${next.id}/show${next.series ? `?series=${next.series}` : ''}`} className="lf-showp__next">
           {next.cover ? <img src={next.cover} alt="" loading="lazy" /> : <span className="lf-showp__nextblank" />}
           <span className="lf-showp__num">{t('Next work')}</span>
           <b>{next.title}<ArrowRight size={18} aria-hidden /></b>

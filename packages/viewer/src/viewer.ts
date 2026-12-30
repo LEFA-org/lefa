@@ -38,8 +38,9 @@ export type ScreenPin = Pin & { x: number; y: number; visible: boolean; behind: 
 /** Media Lab v2 장면 상태 (media-scene evaluate의 ModelState.instances): 원래 자리에서 옮긴 만큼 (모델 공간 mm) · 부품 원점 기준 회전 · 보임 · 비치는 정도(X-ray, 없으면 그대로) */
 export type InstanceState = { offset: Vec3; rotation: [number, number, number, number]; visible: boolean; opacity?: number };
 /** look 없음 = 예전 외곽선 look. look 'cinematic' = 촬영 조명 느낌 (외곽선 없이 노출 · 림 라이트, 나머지는 같은 색을 어둡게 — highlight-look). strength 0..1 (없으면 1).
- * color · outline은 look 없는 강조에만: color면 외곽선을 그 색으로 · 부품도 그 색 쪽으로, outline false면 외곽선 없이 */
-export type SceneHighlight = { ids: string[]; dimOthers: number; amount: number; look?: HighlightLookName; strength?: number; color?: string; outline?: boolean };
+ * color · outline · viewing은 look 없는 강조에만: color면 외곽선을 그 색으로 · 부품도 그 색 쪽으로, outline false면 외곽선 없이.
+ * viewing(관람 장면)은 color가 없으면 부품 색을 그대로 두고, 외곽선을 얇게 그린다 */
+export type SceneHighlight = { ids: string[]; dimOthers: number; amount: number; look?: HighlightLookName; strength?: number; color?: string; outline?: boolean; viewing?: boolean };
 /**
  * 관람 장면 (PRD R17): 카메라(getShotCamera가 준 값)와 강조. camera는 aspect 화면비 틀 기준이라 저장할 때의 aspect를 함께 둔다 (없으면 지금 화면).
  * highlight = 강조할 인스턴스 ID (비었거나 없으면 카메라만), outline 기본 true, color 없으면 뷰어의 기본 강조색, othersOpacity = 강조하지 않은 부품의 불투명도 0..1 (기본 1)
@@ -742,6 +743,7 @@ export class ModelViewer {
   private sceneDim = new Map<number, number>();
   private sceneColor: Color | null = null;
   private sceneOutline = true;
+  private sceneViewing = false;
   private sceneHot = new Map<number, number>(); // 강조한 부품 → 정도 (외곽선 · 살짝 밝게)
   /** 지금 장면의 강조가 cinematic look인가 (바뀌면 영향받는 부품 색을 다시 쓴다) */
   private sceneCinematic = false;
@@ -806,7 +808,8 @@ export class ModelViewer {
     const old = this.sceneDim; this.sceneDim = dim;
     const oldHot = this.sceneHot; this.sceneHot = hot;
     const color = !cin && highlight?.color ? new Color(highlight.color) : null;
-    const lookChanged = cin !== this.sceneCinematic || color?.getHex() !== this.sceneColor?.getHex(); this.sceneCinematic = cin; this.sceneColor = color;
+    const viewing = !cin && !!highlight?.viewing;
+    const lookChanged = cin !== this.sceneCinematic || viewing !== this.sceneViewing || color?.getHex() !== this.sceneColor?.getHex(); this.sceneCinematic = cin; this.sceneColor = color; this.sceneViewing = viewing;
     this.sceneOutline = highlight?.outline !== false;
     this.hotLine.color = color ?? OUTLINE_COLOR; this.hotLine.mat?.color.copy(this.hotLine.color);
     for (const k of new Set([...old.keys(), ...dim.keys(), ...oldHot.keys(), ...hot.keys()])) if (lookChanged || old.get(k) !== dim.get(k) || oldHot.get(k) !== hot.get(k)) this.repaint(k);
@@ -928,7 +931,7 @@ export class ModelViewer {
           mesh.add(t); return t;
         };
         pair = [make(mask, 1), make(mat, 2)];
-        pair[1].onBeforeRender = (r) => updateOutline(mat, r);
+        pair[1].onBeforeRender = (r) => updateOutline(mat, r, line === this.hotLine && this.sceneViewing);
         line.twins.set(mesh, pair);
       }
       // 장면 보기: 외곽선을 비치는 부품의 깊이(renderOrder 2)보다 먼저 — 뒤에 있는 강조 부품의 테두리가 지워지지 않게
@@ -999,7 +1002,7 @@ export class ModelViewer {
       this.applying = true;
       this.setInstanceStates(
         opacity < 1 ? Object.fromEntries(this.parts.instances.filter((i) => !keep.has(i.id)).map((i) => [i.id, faded])) : null,
-        { ids: found, dimOthers: 0, amount: 1, color: scene.color, outline: scene.outline ?? true },
+        { ids: found, dimOthers: 0, amount: 1, color: scene.color, outline: scene.outline ?? true, viewing: true },
       );
       this.applying = false;
     }
@@ -1034,6 +1037,15 @@ export class ModelViewer {
     const k = this.indexOfId.get(p.partId);
     if (k === undefined || !this.root) return null;
     return new Vector3(...p.localPoint).applyMatrix4(this.root.matrixWorld.clone().multiply(this.posed[k]!));
+  }
+
+  /** 부품마다 지금 놓인 상자의 여덟 모서리. 화면에 맞춰 다가갈 때 모델 전체 상자보다 빈틈없이 잡는다 */
+  partCorners(): [number, number, number][] {
+    this.root?.updateMatrixWorld(true);
+    return (this.parts?.instances ?? []).flatMap(({ id }) => {
+      const b = this.boxOf(id);
+      return b ? Array.from({ length: 8 }, (_, k): [number, number, number] => [k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z]) : [];
+    });
   }
 
   /** 스냅샷 (PNG data URL) */
@@ -1439,6 +1451,8 @@ export class ModelViewer {
     const world = !(s.mesh instanceof InstancedMesh) ? s.mesh.matrixWorld : this.ghost.has(k!) ? s.mesh.matrixWorld.clone().multiply(this.posed[k!]!) : this.instanceWorld(s.mesh, s.slot);
     return g.boundingBox!.clone().applyMatrix4(world);
   }
+  /** 강조한 부품 색을 강조색 쪽으로 섞는 정도: 고른 색이 없는 관람 장면은 원래 색 그대로 */
+  private hotTint() { return this.sceneColor ? SCENE_TINT : this.sceneViewing ? 0 : EMPHASIS_AMOUNT; }
   private tint = new Map<number, Color>();
   private base = new Map<string, Color>();
   private repaint(k: number) {
@@ -1452,7 +1466,7 @@ export class ModelViewer {
         if (this.sceneCinematic) cinematicTint(c, this.sceneHot.get(k) ?? 0, this.sceneDim.get(k) ?? 0);
         else {
           const sd = this.sceneDim.get(k); if (sd) c.lerp(STEP_DIM, sd);
-          const hot = this.sceneHot.get(k); if (hot) c.lerp(this.sceneColor ?? EMPHASIS, (this.sceneColor ? SCENE_TINT : EMPHASIS_AMOUNT) * hot);
+          const hot = this.sceneHot.get(k); if (hot) c.lerp(this.sceneColor ?? EMPHASIS, this.hotTint() * hot);
         }
         if (t) c.lerp(t, 0.75);
         if (sel) c.lerp(HIGHLIGHT, 0.65);
@@ -1460,8 +1474,8 @@ export class ModelViewer {
       } else {
         const m = s.mesh.material as MeshStandardMaterial;
         if (!this.base.has(key)) this.base.set(key, m.emissive.clone());
-        const hot = this.sceneCinematic ? undefined : this.sceneHot.get(k);
-        m.emissive.copy(sel ? HIGHLIGHT.clone().multiplyScalar(0.5) : t ? t.clone().multiplyScalar(0.45) : hot ? (this.sceneColor ?? EMPHASIS).clone().multiplyScalar((this.sceneColor ? SCENE_TINT : EMPHASIS_AMOUNT) * hot) : this.base.get(key)!);
+        const hot = this.sceneCinematic || !this.hotTint() ? undefined : this.sceneHot.get(k);
+        m.emissive.copy(sel ? HIGHLIGHT.clone().multiplyScalar(0.5) : t ? t.clone().multiplyScalar(0.45) : hot ? (this.sceneColor ?? EMPHASIS).clone().multiplyScalar(this.hotTint() * hot) : this.base.get(key)!);
       }
     }
   }

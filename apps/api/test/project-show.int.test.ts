@@ -157,6 +157,18 @@ describe.skipIf(!url)('project show page loader', () => {
     expect(Object.keys((await load('project', closed.id)).data)).not.toContain('show');
   });
 
+  it('keeps the button on every tab of a work that shows captures only', async () => {
+    const s = await published({}, {}, { viewModel: 'nobody' });
+    for (const tab of ['overview', 'parts', 'comments']) expect((await load('project', s.id, null, { tab })).data.show, tab).toBe(true);
+  });
+
+  it('keeps following the series the visitor came from', async () => {
+    const a = await work({ title: 'One' }); const b = await work({ title: 'Two' });
+    const [series] = await db.insert(t.series).values({ ownerId: who.me.id, title: 'Line', visibility: 'unlisted' }).returning();
+    await db.insert(t.seriesWorks).values([{ seriesId: series!.id, projectId: a.id, position: 0 }, { seriesId: series!.id, projectId: b.id, position: 1 }]);
+    expect((await show(a.id, null, { series: series!.id })).next).toMatchObject({ id: b.id, series: series!.id });
+  });
+
   it('leads to the next public work of the artist', async () => {
     const first = await work({ title: 'Older', publishedAt: new Date('2025-01-01') });
     const hidden = await work({ title: 'Hidden', visibility: 'private', publishedAt: new Date('2025-01-02') });

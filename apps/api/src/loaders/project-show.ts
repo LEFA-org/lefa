@@ -18,12 +18,12 @@ import { notFound, runInBackground } from '@api/request';
 import type { LoadArgs } from '@api/wire';
 import { MIN_STEPS } from './project';
 
-type Next = { id: string; title: string; cover: string | null };
+type Next = { id: string; title: string; cover: string | null; series?: string };
 
 /** 시리즈의 다음 작품, 없으면 작가의 다른 공개 작품 (이 작품 앞에 공개한 것부터, 끝이면 가장 새것) */
 async function nextWork(viewerId: string | null, workId: string, ownerId: string, seriesId: string | undefined): Promise<Next | null> {
   const nav = (seriesId ? await seriesNav(viewerId, workId, ownerId, seriesId) : null) ?? await seriesNav(viewerId, workId, ownerId);
-  if (nav?.next) return { id: nav.next.id, title: nav.next.title, cover: nav.next.cover };
+  if (nav?.next) return { id: nav.next.id, title: nav.next.title, cover: nav.next.cover, series: nav.series.id };
   const [r] = await db.execute(sql`select pr.id, pr.title, (select cm.storage_key from media cm where cm.id = ${liveCover()}) as cover
     from projects pr where pr.owner_id = ${ownerId} and pr.id <> ${workId} and ${projectPublic()}
     order by (coalesce(pr.published_at, pr.created_at) <= (select coalesce(x.published_at, x.created_at) from projects x where x.id = ${workId})) desc,

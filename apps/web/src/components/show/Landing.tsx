@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, IconButton, Progress } from 'ultima-ds';
 import { useT } from '@/lib/i18n';
 import { useSearchParams } from '@/lib/navigation';
-import { mixColor, mixPose, mixRect, orbit, sceneAt, scrollAt, SHOW_CONFIG, stepAt, type Pose, type Rect, type ShowScene } from '@api/lib/story-show';
+import { belowTitle, mixColor, mixPose, mixRect, orbit, sceneAt, scrollAt, SHOW_CONFIG, stepAt, type Pose, type Rect, type ShowScene } from '@api/lib/story-show';
 import { Author, Bar } from './parts';
 import { NARROW_QUERY, reducedMotion, restPose, useShowViewer, type ShowData, type Stage } from './useShowViewer';
 
@@ -78,14 +78,17 @@ export function Landing({ data }: { data: ShowData }) {
     window.scrollTo({ top: y, behavior: instant || reducedMotion() ? 'instant' : 'smooth' });
   }, [stops, stopElement, setManual]);
 
-  // ?point=<id>: 그 장면에서 시작. 없는 id면 처음부터
+  // ?point=<id>: 그 장면에서 시작. 없는 id면 처음부터.
+  // 3D가 중간에 실패하면 화면 높이가 바뀌므로 보고 있던 장면으로 다시 간다
   const point = sp.get('point');
+  const watching = useRef<string | null>(null);
+  if (threeD) watching.current = stops[current]?.scene?.id ?? null;
   useEffect(() => {
-    const i = sceneAt(scenes, point);
+    const i = sceneAt(scenes, threeD ? point : watching.current ?? point);
     if (i < 0) return;
     const id = requestAnimationFrame(() => goTo(i + 1, true));
     return () => cancelAnimationFrame(id);
-  }, [point, scenes]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [point, scenes, threeD]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 스크롤 → 배경색 · 지금 구역 (3D가 있으면 카메라 · 강조 · 조립까지)
   useEffect(() => {
@@ -107,7 +110,8 @@ export function Landing({ data }: { data: ShowData }) {
       const boxes = [...el.querySelectorAll<HTMLElement>('[data-stop]')].map((x) => { const r = x.getBoundingClientRect(); return { top: r.top + window.scrollY, height: r.height }; });
       if (!boxes.length) return false;
       const where = scrollAt(boxes, window.scrollY, vh);
-      const target = where.from + where.t;
+      // 움직임 줄이기: 구역 사이를 흘러가지 않고 가까운 구역으로 바로
+      const target = still ? Math.round(where.from + where.t) : where.from + where.t;
       const now = performance.now(); const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016); last = now;
       at = Number.isNaN(at) || still ? target : at + (target - at) * (1 - Math.exp(-dt * 9));
       if (Math.abs(target - at) < 0.002) at = target;
@@ -126,11 +130,17 @@ export function Landing({ data }: { data: ShowData }) {
       const light = s.key === 'free';
       el.dataset.theme = light ? 'light' : 'dark';
       el.dataset.past = String(boxes.at(-1)!.top + boxes.at(-1)!.height - window.scrollY < vh * 0.6);
-      if (!stage) return at !== target;
+      // 화면을 떠나는 사이에는 무대(host)가 먼저 사라진다
+      const box = host.current;
+      if (!stage || !box) return at !== target;
       const { viewer } = stage;
-      const W = host.current!.clientWidth; const H = host.current!.clientHeight;
+      const W = box.clientWidth; const H = box.clientHeight;
       const narrow = window.matchMedia(NARROW_QUERY).matches;
-      const ra = rectOf(a, narrow); const rb = rectOf(b, narrow);
+      // 첫 화면의 틀은 작품명 아래 (제목 길이 · 글꼴에 따라 달라진다)
+      const title = el.querySelector<HTMLElement>('.lf-showp__stage .lf-showp__title');
+      const under = title ? (title.offsetTop + title.offsetHeight) / Math.max(1, H) : 0;
+      const frameOf = (x: Stop) => (x.key === 'hero' && title ? belowTitle(rectOf(x, narrow), under) : rectOf(x, narrow));
+      const ra = frameOf(a); const rb = frameOf(b);
       const aspect = (r: Rect) => (r.w * W) / Math.max(1, r.h * H);
       const pose = mixPose(poseOf(a, stage, aspect(ra)), poseOf(b, stage, aspect(rb)), f);
       look(s);
@@ -151,16 +161,18 @@ export function Landing({ data }: { data: ShowData }) {
     const schedule = () => { if (!raf) raf = requestAnimationFrame(tick); };
     redraw.current = (ms = 0) => { draw(ms); };
     draw(0);
+    // 글꼴이 늦게 오면 작품명 높이가 달라진다
+    let gone = false;
+    void document.fonts.ready.then(() => { if (!gone) schedule(); });
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule); };
+    return () => { gone = true; cancelAnimationFrame(raf); window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule); };
   }, [stops, stage, build, setManual]);
 
   // 사람이 직접 끌면 멈춘다. 손가락은 가로로 끈 것만 (세로는 화면 넘기기)
   useEffect(() => {
     if (!stage) return;
     const { viewer } = stage; const canvas = host.current!.querySelector('canvas')!;
-    canvas.style.touchAction = 'pan-y pinch-zoom';
     let from: { x: number; y: number } | null = null; let touch = false;
     const down = (e: PointerEvent) => { touch = e.pointerType === 'touch'; from = { x: e.clientX, y: e.clientY }; };
     const move = (e: PointerEvent) => {
@@ -190,16 +202,19 @@ export function Landing({ data }: { data: ShowData }) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.altKey || e.metaKey || e.ctrlKey || (e.target as HTMLElement).closest('input, textarea, select, [role="dialog"]')) return;
+      // 돌릴 것이 보이는 구역에서만 (첫 화면 · 조립 · 작가에서는 그대로 둔다)
+      const s = stops[currentRef.current];
+      if (!stage || !(s?.scene || s?.key === 'free')) return;
       if (e.key === 'ArrowLeft') turn(-15, 0); else if (e.key === 'ArrowRight') turn(15, 0); else return;
       e.preventDefault();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [turn]);
+  }, [turn, stage, stops]);
 
   const label = (s: Stop) => (s.scene ? s.scene.title || t('Scene {n}', { n: s.index + 1 }) : s.key === 'hero' ? t.ctx('Start', 'rail') : s.key === 'build' ? t('Assembly') : t('Turn it yourself'));
   const now = stops[current];
-  const still = threeD && now?.scene && !now.scene.live ? now.scene.image : null;
+  const still = threeD && now?.scene && (!now.scene.live || status === 'loading') ? now.scene.image : null;
   const count = work.partCount !== null ? t.plural(work.partCount, 'part') : null;
   const freeAt = stops.findIndex((s) => s.key === 'free');
 
@@ -214,7 +229,7 @@ export function Landing({ data }: { data: ShowData }) {
           <div className="lf-showp__stage">
             <h1 className="lf-showp__title">{work.title}</h1>
             <div ref={host} className="lf-showp__canvas" />
-            {still && <img className="lf-showp__still" key={still.url} src={still.url} alt="" data-side={now!.scene && now!.index % 2 ? 'right' : 'left'} />}
+            {still && <img className="lf-showp__still" key={still.url} src={still.url} alt={now!.scene!.alt || now!.scene!.title} data-side={now!.scene && now!.index % 2 ? 'right' : 'left'} />}
           </div>
         )}
 

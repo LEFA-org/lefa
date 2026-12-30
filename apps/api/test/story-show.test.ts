@@ -1,6 +1,6 @@
 // 작품 랜딩 · 전시 모드의 순수 부분: 장면 순서, 스크롤 → 구역, 카메라 섞기, 조립 수
 import { describe, expect, it } from 'vitest';
-import { buildCounts, fitBox, mixColor, mixPose, orbit, sceneAt, scrollAt, showScenes, stepAt, type Pose } from '../src/lib/story-show';
+import { belowTitle, boxCorners, buildCounts, fitPoints, mixColor, mixPose, orbit, sceneAt, scrollAt, showScenes, stepAt, type Pose } from '../src/lib/story-show';
 import type { PublicPoint, PublicSpace } from '../src/lib/story-space-config';
 import { camera, step } from './fixtures/story-space';
 
@@ -73,10 +73,17 @@ describe('camera', () => {
   it('comes as close as the box allows in the frame’s shape', () => {
     // 가로 200 · 세로 20 · 깊이 20 상자를 정면에서: 넓은 틀은 가로에, 좁은 틀은 훨씬 멀리
     const box = { min: [-100, -10, -10], max: [100, 10, 10] };
-    const wide = fitBox(box, [0, 0, 1], 90, 2, 1);
+    const wide = fitPoints(boxCorners(box), [0, 0, 1], 90, 2, 1);
     expect(wide.target).toEqual([0, 0, 0]);
     expect(wide.position[2]).toBeCloseTo(10 + 100 / 2, 6);
-    expect(fitBox(box, [0, 0, 1], 90, 0.5, 1).position[2]).toBeCloseTo(10 + 200, 6);
+    expect(fitPoints(boxCorners(box), [0, 0, 1], 90, 0.5, 1).position[2]).toBeCloseTo(10 + 200, 6);
+  });
+
+  it('centres what is seen, not the box: a near low point does not leave the top empty', () => {
+    const { target, position } = fitPoints([[0, 0, 20], [0, 100, -20]], [0, 0, 1], 90, 1, 1);
+    const onScreen = ([x, y, z]: [number, number, number]) => [x - target[0], y - target[1]].map((n) => n / (position[2] - z));
+    expect(onScreen([0, 0, 20])[1]).toBeCloseTo(-1, 6);
+    expect(onScreen([0, 100, -20])[1]).toBeCloseTo(1, 6);
   });
 
   it('mixes two colours', () => expect(mixColor('#000000', '#ff8040', 0.5)).toBe('#804020'));
@@ -86,5 +93,17 @@ describe('assembly', () => {
   it('counts loose parts from the start and reaches the last step a little before the end', () => {
     expect(buildCounts([{ index: 1, total: 2 }, { index: 3, total: 5 }], 7)).toEqual([{ index: 1, count: 4 }, { index: 3, count: 7 }]);
     expect([stepAt(0, 10), stepAt(0.92, 10), stepAt(1, 10), stepAt(-1, 10)]).toEqual([0, 9, 9, 0]);
+  });
+});
+
+describe('belowTitle', () => {
+  const frame = { x: 0.1, y: 0.24, w: 0.8, h: 0.6 };
+  it('starts the model just under the title and keeps the bottom edge', () => {
+    const r = belowTitle(frame, 0.46);
+    expect(r.y).toBeCloseTo(0.44);
+    expect(r.y + r.h).toBeCloseTo(0.84);
+  });
+  it('a very tall title still leaves room for the model', () => {
+    expect(belowTitle(frame, 0.9).h).toBeCloseTo(0.28);
   });
 });

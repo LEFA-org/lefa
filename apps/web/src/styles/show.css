@@ -14,6 +14,8 @@
 .lf-showp__stage { position: fixed; z-index: 0; inset: 0; overflow: hidden; }
 .lf-showp__stage::before { content: ''; position: absolute; inset: 0; background: radial-gradient(60% 55% at 50% 52%, rgb(255 255 255 / .09), transparent 70%); pointer-events: none; }
 .lf-showp__canvas { position: absolute; inset: 0; }
+/* 랜딩에서는 3D를 읽는 동안에도 세로로 밀면 화면이 넘어간다 (뷰어가 canvas에 none을 건다) */
+.lf-showp:not(.lf-showp--exhibit) .lf-showp__canvas canvas { touch-action: pan-y pinch-zoom !important; }
 .lf-showp__stage:has(.lf-showp__still) .lf-showp__canvas { visibility: hidden; }
 .lf-showp__still { position: absolute; top: 10%; left: 5%; width: 54%; height: 80%; object-fit: contain; animation: lf-showp-in .5s ease both; }
 .lf-showp__still[data-side='right'] { left: 43%; width: 52%; }

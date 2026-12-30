@@ -14,19 +14,28 @@ export const SHOW_CONFIG = {
   narrowWidth: 859,
   frames: {
     wide: {
-      hero: { x: 0.08, y: 0.24, w: 0.84, h: 0.6 }, sceneLeft: { x: 0.05, y: 0.1, w: 0.54, h: 0.8 }, sceneRight: { x: 0.43, y: 0.1, w: 0.52, h: 0.8 },
+      hero: { x: 0.08, y: 0.24, w: 0.84, h: 0.62 }, sceneLeft: { x: 0.05, y: 0.1, w: 0.54, h: 0.8 }, sceneRight: { x: 0.43, y: 0.1, w: 0.52, h: 0.8 },
       build: { x: 0.42, y: 0.1, w: 0.54, h: 0.8 }, free: { x: 0.14, y: 0.2, w: 0.72, h: 0.62 }, exhibit: { x: 0.3, y: 0.09, w: 0.66, h: 0.68 },
     },
     narrow: {
-      hero: { x: 0.02, y: 0.29, w: 0.96, h: 0.39 }, sceneLeft: { x: 0.03, y: 0.08, w: 0.94, h: 0.44 }, sceneRight: { x: 0.03, y: 0.08, w: 0.94, h: 0.44 },
+      hero: { x: 0.02, y: 0.29, w: 0.96, h: 0.45 }, sceneLeft: { x: 0.03, y: 0.08, w: 0.94, h: 0.44 }, sceneRight: { x: 0.03, y: 0.08, w: 0.94, h: 0.44 },
       build: { x: 0.03, y: 0.09, w: 0.94, h: 0.45 }, free: { x: 0.03, y: 0.22, w: 0.94, h: 0.48 }, exhibit: { x: 0.03, y: 0.08, w: 0.94, h: 0.4 },
     },
   },
+  /** 첫 화면: 모델 틀은 작품명 아래에서 시작한다. overlap = 작품명 밑을 덮는 정도, minH = 틀의 가장 작은 높이 (화면 높이에 대한 비율) */
+  heroTitle: { overlap: 0.02, minH: 0.28 },
   /** 손가락이 가로로 이만큼(px) 가면 직접 돌리기 — 세로 스크롤은 세지 않는다 */
   dragPx: 10,
   /** 직접 보는 중에 이만큼(px) 스크롤하면 연출로 돌아간다 */
   resumeScrollPx: 60,
 } as const; // TBD
+
+/** 첫 화면의 틀: 작품명(몇 줄이든)을 가리지 않게 그 아래부터. titleBottom = 작품명 아래 끝 (화면 높이에 대한 비율) */
+export function belowTitle(frame: Rect, titleBottom: number): Rect {
+  const bottom = frame.y + frame.h;
+  const y = Math.max(0, Math.min(bottom - SHOW_CONFIG.heroTitle.minH, titleBottom - SHOW_CONFIG.heroTitle.overlap));
+  return { ...frame, y, h: bottom - y };
+}
 
 export type ShowImage = { url: string; width: number; height: number };
 export type ShowScene = {
@@ -120,22 +129,32 @@ export function mixPose(a: Pose, b: Pose, t: number): Pose {
   return { position: [target[0] + dir[0] * dist, target[1] + dir[1] * dist, target[2] + dir[2] * dist], target, fov: mix(a.fov, b.fov, t), roll, zoom };
 }
 
+/** 모델 상자의 여덟 모서리 */
+export const boxCorners = (b: { min: number[]; max: number[] }): Vec3[] =>
+  Array.from({ length: 8 }, (_, k) => [0, 1, 2].map((i) => (k & (1 << i) ? b.max[i]! : b.min[i]!)) as Vec3);
+
 /**
- * 정한 시점이 없는 작품: 모델 상자의 여덟 모서리가 틀(세로 시야각 fov · 화면비 aspect) 안에 다 들어오는 가장 가까운 자리.
- * dir = 보는 점에서 카메라 쪽. 뷰어의 처음 시점(대각선 구)은 넓은 화면에서 모델이 너무 작게 보인다
+ * 점들(부품 상자의 모서리)이 틀(세로 시야각 fov · 화면비 aspect)에 다 들어오는 가장 가까운 자리.
+ * dir = 보는 점에서 카메라 쪽. 보는 점은 화면에 비친 모습이 가운데에 오게 옮긴다 (원근 때문에 상자의 가운데와 다르다)
  */
-export function fitBox(bounds: { min: number[]; max: number[] }, dir: Vec3, fov: number, aspect: number, margin = 1.04): { position: Vec3; target: Vec3 } {
-  const target = [0, 1, 2].map((i) => (bounds.min[i]! + bounds.max[i]!) / 2) as Vec3;
+export function fitPoints(points: Vec3[], dir: Vec3, fov: number, aspect: number, margin = 1.04): { position: Vec3; target: Vec3 } {
+  const centre = [0, 1, 2].map((i) => points.reduce((n, p) => n + p[i]!, 0) / points.length) as Vec3;
   const back = unit(dir);
   const flat = Math.hypot(back[0], back[2]);
   const right: Vec3 = flat < 1e-6 ? [1, 0, 0] : [back[2] / flat, 0, -back[0] / flat];
   const up: Vec3 = [back[1] * right[2] - back[2] * right[1], back[2] * right[0] - back[0] * right[2], back[0] * right[1] - back[1] * right[0]];
-  const th = Math.tan((fov * Math.PI) / 360);
-  let distance = 0;
-  for (let k = 0; k < 8; k++) {
-    const rel = [0, 1, 2].map((i) => (k & (1 << i) ? bounds.max[i]! : bounds.min[i]!) - target[i]!) as Vec3;
-    distance = Math.max(distance, dot(rel, back) + (Math.abs(dot(rel, right)) * margin) / (th * aspect), dot(rel, back) + (Math.abs(dot(rel, up)) * margin) / th);
+  const tanV = Math.tan((fov * Math.PI) / 360) / margin;
+  const tanH = tanV * aspect;
+  // 축마다: 가까운 점일수록 크게 비친다 — 양 끝이 틀의 가장자리에 닿는 거리와 옮길 만큼
+  let hi = -Infinity; let lo = Infinity; let top = -Infinity; let bottom = Infinity;
+  for (const p of points) {
+    const rel = [p[0] - centre[0], p[1] - centre[1], p[2] - centre[2]] as Vec3;
+    const x = dot(rel, right); const y = dot(rel, up); const z = dot(rel, back);
+    hi = Math.max(hi, x + tanH * z); lo = Math.min(lo, x - tanH * z);
+    top = Math.max(top, y + tanV * z); bottom = Math.min(bottom, y - tanV * z);
   }
+  const distance = Math.max((hi - lo) / (2 * tanH), (top - bottom) / (2 * tanV));
+  const target = [0, 1, 2].map((i) => centre[i]! + (right[i]! * (hi + lo)) / 2 + (up[i]! * (top + bottom)) / 2) as Vec3;
   return { target, position: [target[0] + back[0] * distance, target[1] + back[1] * distance, target[2] + back[2] * distance] };
 }
 

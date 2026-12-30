@@ -153,7 +153,8 @@ export async function load({ params, sp }: LoadArgs) {
     ...(story ? { story } : {}),
     ...(preview ? { preview: true } : {}),
     // 작품 전용 랜딩(/projects/:id/show)으로 가는 단추 — 플래그가 켜져 있고 보여줄 3D나 장면이 있을 때만 키가 생긴다
-    ...(!preview && story3dOn() && (has3d || story?.space) ? { show: true } : {}),
+    // 3D를 못 보는 작품(캡처만 공개)도 탭과 무관하게 단추가 있다 — 개요가 아니면 장면이 있는지만 따로 본다
+    ...(!preview && story3dOn() && (has3d || story?.space || (tab !== 'overview' && creatorSpaceOn() && (await publicStory(p.id, viewerId))?.space)) ? { show: true } : {}),
     ...(designReference ? { designReference: true } : {}),
     ...(nav ? { seriesNav: nav } : {}),
     // 주인에게만: 스토리가 아직 없으면 '스토리 쓰기' 카드 (방문자 응답에는 칸이 없다)

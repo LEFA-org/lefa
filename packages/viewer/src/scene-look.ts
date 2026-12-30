@@ -100,7 +100,12 @@ export class SceneLights {
 export const OUTLINE_COLOR = new Color('#ffc233');
 export const OUTLINE_WIDTH = 0.005;
 export const OUTLINE_MIN_PX = 2;
-export const outlinePx = (width: number, height: number) => Math.max(OUTLINE_MIN_PX, Math.min(width, height) * OUTLINE_WIDTH);
+/** 관람 장면의 외곽선: 부품 모서리에서 끊겨 거칠어 보이지 않게 얇게 (TBD) */
+export const VIEW_OUTLINE_WIDTH = 0.0018;
+export const VIEW_OUTLINE_MIN_PX = 1.5;
+export const outlinePx = (width: number, height: number, thin = false) => (thin
+  ? Math.max(VIEW_OUTLINE_MIN_PX, Math.min(width, height) * VIEW_OUTLINE_WIDTH)
+  : Math.max(OUTLINE_MIN_PX, Math.min(width, height) * OUTLINE_WIDTH));
 
 /** 스텐실 값: 강조한 부품의 실루엣 (외곽선은 그 밖에만 — 유리처럼 비치는 부품도 속이 칠해지지 않는다). 렌더러는 stencil: true */
 export const OUTLINE_STENCIL = 1;
@@ -144,11 +149,11 @@ export function outlineMaterial(color: Color = OUTLINE_COLOR, stencil = OUTLINE_
 
 const size = new Vector2();
 /** 렌더러가 그리는 크기에 맞춰 두께를 정한다 (픽셀 비율을 바꾸거나 출력 크기가 달라도 같은 비율) */
-export function updateOutline(m: MeshBasicMaterial, r: WebGLRenderer) {
+export function updateOutline(m: MeshBasicMaterial, r: WebGLRenderer, thin = false) {
   const u = m.userData.outline as { uOutlinePx: { value: number }; uViewport: { value: Vector2 } };
   r.getDrawingBufferSize(size);
   u.uViewport.value.set(Math.max(1, size.x), Math.max(1, size.y));
-  u.uOutlinePx.value = outlinePx(size.x, size.y);
+  u.uOutlinePx.value = outlinePx(size.x, size.y, thin);
 }
 
 /**

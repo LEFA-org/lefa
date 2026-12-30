@@ -31,6 +31,27 @@ export function Exhibit({ data }: { data: ShowData }) {
   const auto = playing && !manual && !calm && scenes.length > 1 && (status !== 'loading');
 
   useEffect(() => { setCalm(reducedMotion()); }, []);
+  // 오래 틀어 두는 화면이 꺼지지 않게 (다른 탭에 갔다 오면 다시 잡는다)
+  useEffect(() => {
+    let lock: WakeLockSentinel | null = null; let gone = false;
+    const hold = () => {
+      if (document.visibilityState !== 'visible') return;
+      navigator.wakeLock?.request('screen').then((l) => { if (gone) void l.release(); else lock = l; }).catch(() => {});
+    };
+    hold();
+    document.addEventListener('visibilitychange', hold);
+    return () => { gone = true; document.removeEventListener('visibilitychange', hold); void lock?.release().catch(() => {}); };
+  }, []);
+  // 창 크기 · 전체 화면이 바뀌면 지금 장면을 새 화면비로 다시 건다 (직접 돌리는 중에는 그대로)
+  const [sized, setSized] = useState(0);
+  const turning = useRef(false);
+  turning.current = manual;
+  useEffect(() => {
+    let id = 0;
+    const resized = () => { window.clearTimeout(id); id = window.setTimeout(() => { if (!turning.current) setSized((n) => n + 1); }, 150); };
+    window.addEventListener('resize', resized);
+    return () => { window.clearTimeout(id); window.removeEventListener('resize', resized); };
+  }, []);
   useEffect(() => {
     if (!document.fullscreenEnabled) return;
     const changed = () => setFull(!!document.fullscreenElement);
@@ -63,7 +84,7 @@ export function Exhibit({ data }: { data: ShowData }) {
 
   // 지금 장면을 건다
   useEffect(() => {
-    if (!stage) return;
+    if (!stage || !host.current) return;
     const { viewer, lib, home } = stage;
     const live = scene?.live;
     if (live) {
@@ -82,15 +103,15 @@ export function Exhibit({ data }: { data: ShowData }) {
       viewer.setCamera({ position: rest.position, target: rest.target, fov: rest.fov }, 600);
     }
     if (root.current) root.current.dataset.camera = (live?.view.position ?? home.position).map((n) => n.toFixed(1)).join(',');
-  }, [stage, index, shown]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [stage, index, shown, sized]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 장면이 없으면 천천히 돌기만
   useEffect(() => {
     if (!stage || scenes.length) return;
     stage.viewer.rotateSpeed = 'slow';
-    stage.viewer.autoRotate = !manual && !calm;
+    stage.viewer.autoRotate = playing && !manual && !calm;
     return () => { stage.viewer.autoRotate = false; };
-  }, [stage, scenes.length, manual, calm]);
+  }, [stage, scenes.length, playing, manual, calm]);
 
   useEffect(() => {
     if (!stage) return;
@@ -120,7 +141,7 @@ export function Exhibit({ data }: { data: ShowData }) {
     return () => window.removeEventListener('keydown', key);
   }, [go, toggle, exit, router]);
 
-  const still = scene && (!threeD || !scene.live) ? scene.image : !scene && !threeD && work.cover ? { url: work.cover } : null;
+  const still = scene && (!threeD || !scene.live || status === 'loading') ? scene.image : !scene && !threeD && work.cover ? { url: work.cover } : null;
   return (
     <div ref={root} className="lf-showp lf-showp--exhibit" data-theme="dark" data-testid="show-exhibit" data-view={threeD ? '3d' : 'captures'}
       data-ready={status !== 'loading' ? '1' : undefined} data-current={scene?.id} data-playing={auto || undefined} data-manual={manual || undefined}>
@@ -137,7 +158,8 @@ export function Exhibit({ data }: { data: ShowData }) {
           {still && <img className="lf-showp__still" key={still.url} src={still.url} alt={scene?.alt || scene?.title || work.title} />}
           {status === 'loading' && <Progress className="lf-showp__loading" aria-label={t('Loading 3D model')} />}
         </div>
-        {scene && <div className="lf-showp__story" key={scene.id} aria-live={auto ? 'off' : 'polite'}><SceneText scene={scene} n={index + 1} total={scenes.length} /></div>}
+        {/* 알림 영역은 그대로 두고 안의 글만 갈아 끼운다 (새로 만든 영역은 읽어 주지 않는다) */}
+        <div aria-live={auto ? 'off' : 'polite'}>{scene && <div className="lf-showp__story" key={scene.id}><SceneText scene={scene} n={index + 1} total={scenes.length} /></div>}</div>
       </main>
       {manual && (
         <div className="lf-showp__paused">
@@ -146,6 +168,11 @@ export function Exhibit({ data }: { data: ShowData }) {
         </div>
       )}
       <footer className="lf-showp__dock">
+        {!scenes.length && threeD && !calm && (
+          <div className="lf-showp__transport">
+            <IconButton variant="secondary" className="lf-showp__play" icon={playing && !manual ? <Pause size={22} /> : <Play size={22} />} aria-label={t(playing && !manual ? 'Pause' : 'Play')} onClick={toggle} />
+          </div>
+        )}
         {scenes.length > 1 && (
           <>
             <div className="lf-showp__transport">

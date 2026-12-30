@@ -76,7 +76,7 @@ export default {
       const yard = pkg.instances.filter((i) => i.z < min[2] + (max[2] - min[2]) * 0.3 && i.y > min[1] + 4 && !/^(White|Tan|Dark Tan|Reddish Brown)$/.test(i.color)).slice(0, 120).map((i) => i.id);
       const scenes = [
         { key: 'inside', title: '뒤로 돌면 방이 열려요', description: '앞에서는 과자로 지은 집인데, 뒤에는 벽이 없어요. 층마다 꾸며 둔 방을 그대로 들여다볼 수 있어요.', view: view([0.35, 0.5, 1.2], 0.72), partIds: [] },
-        { key: 'presents', title: '문 앞에 놓인 작은 선물들', description: '흔들 목마와 유아차, 기차와 트럭, 선물 상자가 마당에 모여 있어요.', view: view([-0.45, 0.5, -1.2], 0.66), partIds: yard },
+        { key: 'presents', title: '문 앞에 놓인 작은 선물들', description: '흔들 목마와 유아차, 기차와 트럭, 선물 상자가 마당에 모여 있어요.', view: view([-0.45, 0.5, -1.2], 0.66), partIds: yard, outline: false },
         { key: 'tree', title: '집 옆에는 트리 한 그루', description: '초록 가지를 층층이 겹치고 장식을 달았어요. 꼭대기에는 별이 있어요.', view: view([-1.2, 0.35, -0.55], 0.68), partIds: pick(/Green/) },
       ];
       expect(scenes[1].partIds.length > 0 && scenes[2].partIds.length > 0, 'no parts to highlight in the sample');
@@ -87,7 +87,7 @@ export default {
       expect(Object.values(captures).every(Boolean), 'capture upload failed');
       const point = (k, s, over = {}) => ({
         id: ids[k], category: 'detail', title: s.title, description: s.description, alt: `${s.title} (picture)`, hidden: false,
-        source: { revisionId: rev, partIds: s.partIds }, view: s.view, style: { color: null, outline: true, dim: 0.75 },
+        source: { revisionId: rev, partIds: s.partIds }, view: s.view, style: { color: null, outline: s.outline ?? true, dim: 0.75 },
         capture: { mediaId: captures[k], revisionId: rev }, use: 'live', ...over,
       });
       const save = async (version, extra = {}) => {
@@ -169,6 +169,8 @@ export default {
       await noSecret(anon, 'landing');
       const heroCamera = await root(anon).getAttribute('data-camera');
       await axe(anon, 'hero');
+      await anon.keyboard.press('ArrowRight');
+      expect((await root(anon).getAttribute('data-manual')) === null, 'arrows turned the title screen');
       const cameras = [heroCamera];
       for (const s of scenes) {
         await scrollTo(anon, sceneSel(s.key));
@@ -292,7 +294,60 @@ export default {
       expect(!(await calm.getByRole('button', { name: 'Play' }).count()) && !(await calm.getByRole('button', { name: 'Pause' }).count()), 'reduced motion: a play button is offered');
       await calm.getByRole('button', { name: 'Next scene' }).click();
       await atStop(calm, ids.presents, 'show-exhibit');
+      // 랜딩도 구역 사이를 흘러가지 않는다: 카메라는 어느 한 구역의 것만
+      await calm.goto(show);
+      await stageReady(root(calm));
+      const camera = () => root(calm).getAttribute('data-camera');
+      const atHero = await camera();
+      await scrollTo(calm, sceneSel('inside'));
+      const atInside = await camera();
+      const end = await calm.evaluate(() => window.scrollY);
+      for (let i = 1; i < 8; i++) {
+        await calm.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), (end * i) / 8);
+        await calm.waitForTimeout(150);
+        const now = await camera();
+        expect(now === atHero || now === atInside, `reduced motion: the camera glides between sections (${now})`);
+      }
       await calm.context().close();
+
+      // 4-1. 3D를 읽는 동안: 손가락으로 넘길 수 있고, 빈 무대 대신 그 장면의 캡처
+      const slow = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      let release; const gate = new Promise((r) => { release = r; });
+      await slow.route('**/model.glb', async (route) => { await gate; await route.continue(); });
+      const picture = `.lf-showp__still[alt="${scenes[1].title} (picture)"]`;
+      await slow.goto(show);
+      const waiting = slow.locator('.lf-showp__canvas canvas');
+      await waiting.waitFor({ state: 'attached' });
+      const touch = await waiting.evaluate((el) => getComputedStyle(el).touchAction);
+      expect(touch === 'pan-y pinch-zoom', `loading: the stage takes vertical swipes (${touch})`);
+      await scrollTo(slow, sceneSel('presents'));
+      await slow.locator(picture).waitFor({ timeout: 5000 });
+      await slow.goto(`${show}?mode=exhibit&point=${ids.presents}`);
+      await slow.locator(picture).waitFor({ timeout: 5000 });
+      release();
+      await stageReady(exhibit(slow));
+      expect(!(await slow.locator(picture).count()), 'loaded: the capture still covers the model');
+      await slow.context().close();
+
+      // 4-2. ?point로 들어와 3D가 실패해도 그 장면에 선다
+      const broken = await open({ viewport: { width: 390, height: 844 } });
+      await broken.route('**/model.glb', async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.abort(); });
+      await broken.goto(`${show}?point=${ids.presents}`);
+      await broken.locator('[data-testid="show-page"][data-view="captures"]').waitFor({ timeout: 30_000 });
+      await broken.waitForTimeout(900);
+      expect((await current(root(broken))) === ids.presents, `?point after a 3D failure: at ${await current(root(broken))}`);
+      await broken.context().close();
+
+      // 4-3. 오래 틀어 두는 전시: 화면 꺼짐을 막고, 3D가 끊기면 캡처로 이어 간다
+      const long = await open();
+      await long.addInitScript(() => { window.__locks = 0; Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { window.__locks++; return { release: async () => {} }; } } }); });
+      await long.goto(`${show}?mode=exhibit`);
+      await stageReady(exhibit(long));
+      expect((await long.evaluate(() => window.__locks)) > 0, 'exhibition: no screen wake lock');
+      await long.locator('.lf-showp__canvas canvas').evaluate((c) => c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+      await long.locator('[data-testid="show-exhibit"][data-view="captures"]').waitFor({ timeout: 10_000 });
+      await long.locator('.lf-showp__still').waitFor();
+      await long.context().close();
 
       // 스크린샷 (한국어)
       if (process.env.E2E_SHOTS === '1') {
@@ -345,10 +400,16 @@ export default {
       expect(!(await bare.locator('.lf-showp__scene, .lf-showp__build, .lf-showp__rail').count()) && (await bare.locator('.lf-showp__free').count()) === 1, 'no scenes: unexpected sections');
       await bare.goto(`${show}?mode=exhibit`);
       await stageReady(exhibit(bare));
-      expect(!(await bare.locator('.lf-showp__chapters, .lf-showp__transport').count()), 'no scenes: transport is shown');
+      expect(!(await bare.locator('.lf-showp__chapters').count()) && !(await bare.getByRole('button', { name: 'Next scene' }).count()), 'no scenes: scene controls are shown');
       const spin = await bare.locator('.lf-showp__canvas canvas').screenshot();
       await bare.waitForTimeout(1500);
       expect(!spin.equals(await bare.locator('.lf-showp__canvas canvas').screenshot()), 'no scenes: the model does not turn slowly');
+      await bare.getByRole('button', { name: 'Pause' }).waitFor({ timeout: 5000 });
+      await bare.locator('body').press(' ');
+      await bare.waitForTimeout(1500);
+      const held2 = await bare.locator('.lf-showp__canvas canvas').screenshot();
+      await bare.waitForTimeout(1000);
+      expect(held2.equals(await bare.locator('.lf-showp__canvas canvas').screenshot()), 'no scenes: Space did not stop the turning');
       await bare.context().close();
 
       expect(!a11y.length, `axe: ${a11y.join('\n')}`);
