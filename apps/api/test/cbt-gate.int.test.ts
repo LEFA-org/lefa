@@ -282,7 +282,7 @@ describe.skipIf(!url)('CBT gate', () => {
   });
 
   it('serves the landing data on the CBT main, and tells every screen the phase and access', async () => {
-    expect(await load(null, 'home', '/')).toEqual({ data: { launch: { phase: 'CBT', signupOpen: false, openDate: null, featured: [], betaUrl: BETA, contact: '' } } });
+    expect(await load(null, 'home', '/')).toEqual({ data: { launch: { phase: 'CBT', signupOpen: true, openDate: null, featured: [], betaUrl: BETA, contact: 'support@lefa.pics' } } });
     expect(await load(tester, 'home', '/', 'beta')).toEqual({ redirect: '/explore' });
     expect(await load(null, 'home', '/', 'beta')).toEqual({ redirect: '/login?next=%2F' });
     expect(await load(plain, 'home', '/', 'beta')).toEqual({ redirect: '/access' });

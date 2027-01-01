@@ -12,7 +12,9 @@
   // /bl-turn/* 만 EC2의 시세 · 판매자 모사 서버로 그대로 흘려보낸다 (workers/app.ts)
   "routes": [
     { "pattern": "lefa.pics/*", "zone_name": "lefa.pics" },
-    { "pattern": "www.lefa.pics/*", "zone_name": "lefa.pics" }
+    { "pattern": "www.lefa.pics/*", "zone_name": "lefa.pics" },
+    // 테스터 주소. custom_domain이라 DNS 레코드와 인증서는 배포할 때 Cloudflare가 만든다. CBT가 아니면 lefa.pics로 옮겨 보낸다
+    { "pattern": "beta.lefa.pics", "custom_domain": true }
   ],
   "workers_dev": false,
   "preview_urls": false,
@@ -21,9 +23,9 @@
   "services": [{ "binding": "API", "service": "lefa-api" }],
   "vars": {
     // 운영 중인 값 그대로(2026-12-28). 로컬: --var API_ORIGIN:http://127.0.0.1:3120 · --var APP_URL:… 또는 .dev.vars로 덮어요 (API_ORIGIN을 덮지 않으면 운영 주소예요)
-    "API_ORIGIN": "https://lefa.pics", "APP_URL": "https://lefa.pics",
+    "API_ORIGIN": "https://lefa.pics", "APP_URL": "https://lefa.pics", "BETA_URL": "https://beta.lefa.pics",
     // 서비스 단계 CBT · OBT · RELEASE (apps/api · jobs-runner와 같은 값). CBT에는 BETA_URL도 필요해요
-    "SERVICE_PHASE": "RELEASE",
+    "SERVICE_PHASE": "CBT",
     "MEDIA_LAB": "1", "MEDIA_LAB_V2": "1", "MEDIA_TEMPLATES_V3": "1", "CREATOR_SPACE_ENABLED": "", "STORY_3D_ENABLED": ""
   }
   // assets는 빌드(@cloudflare/vite-plugin)가 build-cf/client로 채운다. public/_headers 역할의 _headers도 빌드가 만든다

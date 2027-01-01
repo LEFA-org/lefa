@@ -53,9 +53,9 @@ describe('service phase', () => {
     for (const p of ['OBT', 'RELEASE', 'CLOSED'] as Phase[]) expect(waitlistOpen(p, set), p).toBe(false);
     expect(waitlistOpen('CBT', { ...set, retentionDays: null })).toBe(false);
     expect(waitlistOpen('CBT', { ...set, contact: ' ' })).toBe(false);
-    // 주인이 정하기 전의 기본값으로는 닫혀 있다
-    expect(CBT_CONFIG.retentionDays).toBeNull();
-    expect(waitlistOpen('CBT')).toBe(false);
+    // 주인이 정한 기본값: 180일 · support@lefa.pics — CBT에서 신청을 받는다
+    expect(CBT_CONFIG).toMatchObject({ retentionDays: 180, contact: 'support@lefa.pics' });
+    expect(waitlistOpen('CBT')).toBe(true);
   });
 
   it('does not call a held work listed', () => {
