@@ -19,6 +19,11 @@ export default function Privacy() {
         <li>{t('Sign-in sessions, to keep your account secure. Session tokens are stored only as hashes.')}</li>
         <li>{t('If you sign in with Google, the name and email Google gives us. We don’t get your Google password.')}</li>
         <li>{t('What you upload — photos, models, instructions and comments — to run the service. Private ones are visible only to you.')}</li>
+        <li>{t('When you crop or turn a photo in Studio, the original is kept next to the edited copy so you can restore it.')}</li>
+        <li>{t('When you apply a Media Lab result to a work as its cover or a gallery photo, the file is saved with the work and stays until you remove it. Any credit line it carries goes with it.')}</li>
+        <li>{t('A photo that an edited copy or a newer result replaces is deleted from our servers after about 7 days.')}</li>
+        <li>{t('When you download your data, it includes files you haven’t used anywhere yet, and which file was made from which.')}</li>
+        <li>{t('When you open Media Lab from a work, where you were on that work is remembered only in your browser, for 15 minutes. We don’t receive it.')}</li>
         <li>{t('The parts you add to My parts and your Wanted Lists, visible only to you.')}</li>
         <li>{t('Reports you send, appeals and support requests, with the email you give us. People you report never see who reported them.')}</li>
         <li>{t('Tokens that connect Litor or scripts to your account, stored only as hashes.')}</li>
@@ -75,6 +80,7 @@ export default function Privacy() {
       <ul>
         <li>{t('Amazon Web Services (United States, Virginia) — the servers where Lefa and its database run, so everything you give us is stored there.')}</li>
         <li>{t('Cloudflare (United States and other places it operates) — carries traffic between your browser and our servers.')}</li>
+        <li>{t('Cloudflare Email Routing — if you write to our support address, it passes your email address and message, including attachments, on to our inbox at Google (Gmail).')}</li>
         <li>{t('Google — sign-in with Google, and email delivery once we switch on sending through Gmail. Google Gemini only for AI suggestions, if switched on.')}</li>
         <li>{t('YouTube or Vimeo — when you paste a link to a video (our server asks for its title), and if a project embeds a video, only once you press play on it. We use YouTube’s no-cookie player; the video site then sees that you opened it.')}</li>
       </ul>
