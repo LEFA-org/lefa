@@ -24,7 +24,7 @@
   "vars": {
     "LEFA_ENV": "production", "NODE_ENV": "production",
     // 서비스 단계 CBT · OBT · RELEASE (비었거나 틀리면 닫힘). RELEASE = 지금 동작. CBT에는 BETA_URL도 필요해요
-    "SERVICE_PHASE": "RELEASE",
+    "SERVICE_PHASE": "CBT",
     "APP_URL": "https://lefa.pics", "API_ORIGIN": "https://lefa.pics", "BETA_URL": "https://beta.lefa.pics",
     "MEDIA_LAB": "1", "MEDIA_LAB_V2": "1", "MEDIA_TEMPLATES_V3": "1", "CREATOR_SPACE_ENABLED": "", "STORY_3D_ENABLED": "",
     "MAIL_PROVIDER": "http", "MAIL_FROM": "Lefa <support@lefa.pics>",
