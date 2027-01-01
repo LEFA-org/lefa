@@ -119,13 +119,13 @@ export default function Privacy() {
       <p>{t('Only people aged 14 or over can join Lefa or ask for the open beta notice. We do not collect personal information from children under 14, and delete it without delay if we find we have.')}</p>
       <h2>{t('11. Who is responsible, and where to write')}</h2>
       <p>{t('Lefa takes questions about personal information, requests to use your rights, complaints and requests for remedy at the contact below.')}</p>
-      <ul>
+      <ul className="lf-doc__contacts">
         <li><strong>{t('Operator of the service')}</strong> {t('Shin Yujun (run as an individual)')}</li>
         <li><strong>{t('Person responsible for personal information')}</strong> {t('Shin Yujun')}</li>
         <li><strong>{t('Contact email')}</strong> <a href={`mailto:${CBT_CONFIG.contact}`}>{CBT_CONFIG.contact}</a></li>
       </ul>
       <h2>{t('12. Help and dispute mediation for privacy violations')}</h2>
-      <ul>
+      <ul className="lf-doc__contacts">
         <li><a href="https://privacy.kisa.or.kr" target="_blank" rel="noreferrer">{t('Personal Information Infringement Report Center · call 118')}</a></li>
         <li><a href="https://www.kopico.go.kr" target="_blank" rel="noreferrer">{t('Personal Information Dispute Mediation Committee · 1833-6972')}</a></li>
       </ul>
