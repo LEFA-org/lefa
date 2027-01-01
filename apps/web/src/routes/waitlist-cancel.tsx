@@ -30,7 +30,7 @@ export default function WaitlistCancel() {
   const { info, link } = useLoaderData<typeof loader>();
   const token = useSearchParams()[0].get('token');
   return (
-    <WaitlistShell betaUrl={info.betaUrl} contact={info.contact}>
+    <WaitlistShell contact={info.contact}>
       <div className="lf-obt">
         {token
           ? <Confirm key={token} token={token} signup={link.valid ? link.signup : null} />

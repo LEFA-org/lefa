@@ -68,7 +68,7 @@ export function Header() {
   );
 }
 
-/** 로고 · 언어 · 테마 · 테스터 입구 (승인본 작품 · 전시관은 자기 머리를 그린다 — components/publication). CBT의 main에서는 테스터 화면이 beta에 있다 */
+/** 로고 · 언어 · 테마 (승인본 작품 · 전시관은 자기 머리를 그린다 — components/publication). CBT의 main(공개 주소)에는 테스터 입구를 두지 않는다: 테스터는 beta 주소로 바로 들어간다 */
 function BareHeader() {
   const { theme, phase, site, access, betaUrl } = useRoot(); const t = useT();
   const beta = phase === 'CBT' && site === 'main' && betaUrl ? betaUrl.replace(/\/$/, '') : '';
@@ -87,7 +87,7 @@ function BareHeader() {
             <ThemeMenuItems initial={theme} />
           </DropdownMenu>
           {insider && beta ? <a className="ult-button" data-variant="ghost" data-size="md" href={beta}><span className="ult-button__label">{t('Go to the workspace')}</span></a>
-            : access === 'anon' ? <a className="ult-button" data-variant="ghost" data-size="md" href={`${beta}/login`}><span className="ult-button__label">{t('Tester log in')}</span></a>
+            : access === 'anon' && !beta ? <a className="ult-button" data-variant="ghost" data-size="md" href="/login"><span className="ult-button__label">{t('Tester log in')}</span></a>
               : null}
         </div>
       </div>

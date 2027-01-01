@@ -61,7 +61,8 @@ export default {
 
     // CBT의 main: 앱 내비게이션 없음
     await anon.goto(`${base}/privacy`);
-    await anon.getByRole('link', { name: 'Tester log in' }).waitFor();
+    await anon.getByRole('link', { name: 'Lefa home' }).waitFor();
+    expect(await anon.getByRole('link', { name: 'Tester log in' }).count() === 0, 'main shows a tester entrance during CBT');
     expect(await anon.getByRole('link', { name: 'Explore', exact: true }).count() === 0, 'main shows the app nav during CBT');
     await audit(anon, 'bare-header');
     await anon.goto(`${base}/explore`);
