@@ -148,3 +148,16 @@ scripts/worker-image-context.sh && (cd apps/jobs-runner && pnpm exec wrangler de
 - DB 백업은 자동이 아니에요. Supabase 요금제의 백업을 확인하거나 `pg_dump`를 정해 둔 곳에 보관해요.
 - 모사 서버: `gh workflow run deploy.yml --ref main -f mode=status`(상태) · `-f mode=bl-turn`(갱신).
 
+## CBT 열기 (`beta.lefa.pics`)
+
+`beta.lefa.pics`와 `BETA_URL`은 세 `wrangler.jsonc`에 들어 있어요. `SERVICE_PHASE=RELEASE`인 동안에는 `beta.lefa.pics`로 들어와도 `lefa.pics`로 옮겨 가요. CBT를 열면 `lefa.pics`에는 랜딩과 승인된 작품만 남고, 작업 화면은 `beta.lefa.pics`에서 승인한 테스터만 써요.
+
+1. Google Cloud Console의 OAuth 클라이언트에 승인된 리디렉션 URI `https://beta.lefa.pics/api/auth/google/callback`을 더해요. 기존 주소는 그대로 둬요.
+2. Resend에서 `lefa.pics` 발신 도메인이 확인(verified) 상태인지 봐요. 메일로 가입한 테스터는 확인 메일을 받아야 들어올 수 있어요.
+3. `apps/api/src/lib/cbt-config.ts`의 `retentionDays` · `contact` · `consentVersion`을 채워요. `retentionDays`와 `contact`가 비어 있으면 대기 신청이 닫혀요. 개인정보 처리방침에도 대기 신청과 참여 회수 기록을 적어요.
+4. 운영 DB에서 운영자 계정의 `users.role`이 `staff`인지 확인해요. 테스터는 운영자만 승인할 수 있어요.
+5. 세 `wrangler.jsonc`의 `SERVICE_PHASE`를 모두 `CBT`로 바꿔 머지해요.
+6. 마이그레이션을 Supabase에 먼저 적용한 뒤, 위 "운영 배포" 순서(api → web → jobs-runner)로 배포해요.
+7. `https://beta.lefa.pics/ops/access`에서 테스터의 메일을 승인해요. 초대 메일은 자동으로 나가지 않으니 주소를 직접 알려 줘요.
+
+CBT를 한 번 켠 뒤에는 게시한 작품에 공개 보류가 걸리고, `0080` 이전 버전으로 롤백할 수 없어요.
