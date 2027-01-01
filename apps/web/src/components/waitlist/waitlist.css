@@ -58,7 +58,7 @@ body:has(.lf-wlpage) .lf-fbk-fab { display: none; } /* 시안에 없고, 비참�
 .lf-wlpage__foot { border-top-width: 1px; }
 .lf-wlpage__bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; max-width: 1232px; margin: 0 auto; padding: 0 16px; }
 .lf-wlpage__head .lf-wlpage__bar { min-height: 64px; }
-.lf-wlpage__foot .lf-wlpage__bar { padding-block: 12px; }
+.lf-wlpage__foot .lf-wlpage__bar { justify-content: flex-end; padding-block: 12px; }
 .lf-wlpage__brand { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 17px; font-weight: 600; }
 .lf-wlpage__links { display: flex; flex-wrap: wrap; gap: 8px; }
 .lf-wlpage__main { flex: 1; width: 100%; max-width: 512px; margin: 0 auto; padding: 20px 16px 40px; }

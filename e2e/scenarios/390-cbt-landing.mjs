@@ -83,7 +83,8 @@ export default {
       expect((await p.locator('.lf-header, .lf-tabbar').count()) === 0, 'the landing shows the app navigation');
       expect(!(await p.getByRole('link', { name: 'Explore', exact: true }).count()), 'the landing links to Explore');
       expect((await p.locator('.lf-fbk-fab').count()) === 0, 'the feedback button shows to someone outside the closed beta');
-      expect((await p.getByRole('link', { name: 'Tester log in' }).getAttribute('href')) === `${process.env.BETA_URL.replace(/\/$/, '')}/login`, 'tester log in does not go to the beta address');
+      expect(!(await p.getByRole('link', { name: 'Tester log in' }).count()), 'the public landing shows a tester entrance');
+      expect(!(await p.locator(`a[href^="${process.env.BETA_URL}"]`).count()), 'the public landing links to the beta address');
       if (!approved) expect(!(await p.locator('.lc-featured').count()), 'an empty approved works section is shown');
       for (const [i, name, f] of SCENES) { await at(p, i, f); await audit(p, name); }
 

@@ -20,7 +20,7 @@ export default function Waitlist() {
   const t = useT();
   const entry = ENTRIES.find((e) => e === sp.get('entry')) ?? 'direct';
   return (
-    <WaitlistShell betaUrl={info.betaUrl} contact={info.contact}>
+    <WaitlistShell contact={info.contact}>
       <WaitlistForm entry={entry} info={info}
         header={(
           <div className="lf-wlhead">

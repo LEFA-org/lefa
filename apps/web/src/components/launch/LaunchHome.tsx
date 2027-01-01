@@ -44,7 +44,6 @@ export function LaunchHome({ launch }: { launch: Launch }) {
     root.current?.querySelector('#signup')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     root.current?.querySelector<HTMLElement>('#signup')?.focus({ preventScroll: true });
   };
-  const tester = launch.betaUrl ? `${launch.betaUrl.replace(/\/$/, '')}/login` : '/login';
 
   return (
     <div className="lc-root" ref={root}>
@@ -53,7 +52,6 @@ export function LaunchHome({ launch }: { launch: Launch }) {
         <span className="lc-tools">
           <DropdownMenu aria-label={t('Language')} width={180} trigger={<IconButton variant="ghost" icon={<Globe size={18} />} aria-label={t('Language')} />}><LanguageMenuItems /></DropdownMenu>
           <DropdownMenu aria-label={t('Theme')} width={180} trigger={<IconButton variant="ghost" icon={<SunMoon size={18} />} aria-label={t('Theme')} />}><ThemeMenuItems initial={theme} /></DropdownMenu>
-          <a className="lc-tlink" href={tester}>{t('Tester log in')}</a>
         </span>
       </header>
 

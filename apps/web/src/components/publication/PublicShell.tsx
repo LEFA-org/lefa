@@ -1,5 +1,5 @@
-// 승인본 화면(P02 · P03)과 볼 수 없음 화면의 틀: 로고 · 언어 · 알림 신청, 바닥의 테스터 입구 · 개인정보 · 문의. CBT의 비참여자에게는 앱 내비게이션이 없다
-import { ArrowUpRight, Bell, Compass, Globe } from 'lucide-react';
+// 승인본 화면(P02 · P03)과 볼 수 없음 화면의 틀: 로고 · 언어 · 알림 신청, 바닥의 개인정보 · 문의. CBT의 비참여자에게는 앱 내비게이션이 없다
+import { Bell, Compass, Globe } from 'lucide-react';
 import { useMatches } from 'react-router';
 import { Button, DropdownMenu, EmptyState } from 'ultima-ds';
 import { LanguageMenuItems } from '@/components/LanguageControls';
@@ -43,13 +43,10 @@ export function PublicHeader({ entry }: { entry: 'work' | 'creator' }) {
 }
 
 export function PublicFooter() {
-  const t = useT(); const { betaUrl } = useRoot(); const contact = CBT_CONFIG.contact;
+  const t = useT(); const contact = CBT_CONFIG.contact;
   return (
     <footer className="lf-wlpage__foot">
       <div className="lf-wlpage__bar">
-        <div className="lf-wlpage__links">
-          {betaUrl && <a className="ult-button" data-variant="ghost" data-size="md" href={`${betaUrl.replace(/\/$/, '')}/login`}><span className="ult-button__label">{t('Closed beta testers, come in here')}</span><span className="ult-button__icon" aria-hidden><ArrowUpRight size={16} /></span></a>}
-        </div>
         <nav className="lf-wlpage__links" aria-label={t('Legal')}>
           <LinkButton href="/privacy" variant="ghost">{t('Privacy Policy')}</LinkButton>
           {contact && <a className="ult-button" data-variant="ghost" data-size="md" href={`mailto:${contact}`}><span className="ult-button__label">{t('Contact us')}</span></a>}

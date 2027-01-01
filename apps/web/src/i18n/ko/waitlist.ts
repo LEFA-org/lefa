@@ -46,7 +46,6 @@ export const waitlist: Record<string, string> = {
   'Cancel an earlier sign-up': '예전 신청 취소하기',
   'Alert sign-ups aren’t open right now': '지금은 알림 신청을 받지 않아요',
   'Please check back in a little while.': '잠시 뒤에 다시 들러 주세요.',
-  'Closed beta testers, come in here': '클로즈 베타 참여자 들어가기',
   'Contact us': '문의하기',
   'Tell us the email you signed up with and we’ll send a link to cancel it.': '신청할 때 쓴 이메일을 알려 주시면, 신청을 취소할 수 있는 링크를 보내드려요.',
   'Send me the link': '관리 링크 받기',

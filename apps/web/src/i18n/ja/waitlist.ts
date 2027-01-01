@@ -46,7 +46,6 @@ export const waitlist: Record<string, string> = {
   'Cancel an earlier sign-up': '以前の登録を取り消す',
   'Alert sign-ups aren’t open right now': '現在、通知の登録は受け付けていません',
   'Please check back in a little while.': 'しばらくしてからもう一度ご確認ください。',
-  'Closed beta testers, come in here': 'クローズドベータ参加者の入口',
   'Contact us': 'お問い合わせ',
   'Tell us the email you signed up with and we’ll send a link to cancel it.': '登録に使ったメールアドレスを入力すると、登録を取り消せるリンクをお送りします。',
   'Send me the link': '管理リンクを受け取る',

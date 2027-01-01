@@ -29,7 +29,7 @@ export default function WaitlistConfirm() {
   const { info, link } = useLoaderData<typeof loader>();
   const token = useSearchParams()[0].get('token') ?? '';
   return (
-    <WaitlistShell betaUrl={info.betaUrl} contact={info.contact}>
+    <WaitlistShell contact={info.contact}>
       <div className="lf-obt"><Confirm key={token} token={token} valid={link.valid} info={info} /></div>
     </WaitlistShell>
   );
