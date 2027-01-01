@@ -290,3 +290,4 @@ import { launch } from './ko/launch'; Object.assign(ko, launch); // 랜딩 (CBT 
 import { waitlist } from './ko/waitlist'; Object.assign(ko, waitlist); // 대기 신청 (CBT · OBT)
 import { publication } from './ko/publication'; Object.assign(ko, publication); // 공개 승인 (CBT · OBT)
 import { creatorV11 } from './ko/creator-v11'; Object.assign(ko, creatorV11); // 홍보 목적 · 설계 참고용 안내
+import { privacy } from './ko/privacy'; Object.assign(ko, privacy); // 개인정보 처리방침 · 만 14세 확인

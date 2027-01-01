@@ -12,6 +12,7 @@ export default function Terms() {
       <p>{rich(t('These terms are between you and whoever runs Lefa, and cover using Lefa to share LEGO builds, instructions and parts lists. How we handle your data is in the <0>privacy page</0>. By signing up or using Lefa you agree to them.'), [(c) => <Link className="lf-link" href="/privacy">{c}</Link>])}</p>
 
       <h2>{t('Your account')}</h2>
+      <p>{t('You need to be 14 or older to use Lefa.')}</p>
       <p>{t('Keep your login safe — you’re responsible for what happens under your account. Give us true information when you sign up, and keep one account per person. Tell us if you think someone else is using yours. The minimum age to sign up is still to be decided.')}</p>
 
       <h2>{t('Your work stays yours')}</h2>
@@ -58,7 +59,6 @@ export default function Terms() {
       <p>{t('These need legal advice or choices we haven’t made yet. We’ll publish them here before launch:')}</p>
       <ul>
         <li>{t('Who runs Lefa (name and address), and where to write to them.')}</li>
-        <li>{t('The minimum age to sign up, and what we need from a parent or guardian under that age.')}</li>
         <li>{t('How far ahead we announce changes to these terms, and how long you have to object.')}</li>
         <li>{t('The limits of our liability, which law governs these terms, and which court handles a dispute.')}</li>
         <li>{t('How we treat people who repeatedly break these terms or infringe rights.')}</li>

@@ -9,7 +9,7 @@ export default {
     try {
       await p.goto(`${base}/signup`);
       await p.fill('input[name=name]', 'Robin Builder'); await p.fill('input[name=email]', `e2e-welcome-${Date.now()}@lefa.local`); await p.fill('input[name=password]', 'testing-123');
-      await p.getByText('I agree to the Terms').click();
+      await p.getByText('I’m 14 or older').click(); await p.getByText('I agree to the Terms').click();
       await p.click('button[type=submit]'); await finishWelcome(p); await p.waitForURL(/\/explore/);
 
       // 가입 직후: 건너뛸 수 있는 안내

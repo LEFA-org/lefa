@@ -10,7 +10,7 @@ export default {
     const foot = p.locator('p.lf-caption').filter({ has: p.getByRole('link', { name: 'Privacy', exact: true }) });
     expect(await foot.getByRole('link', { name: 'Copyright', exact: true }).count() === 1, 'the footer has no Copyright link');
     const pages = [
-      ['/privacy', 'Privacy', ['What we don’t keep', 'Counting visits, sign-ups and shares', 'Cookies', 'Importing from other places', 'Who else handles your data', 'Moving data to another country', 'How long we keep things', 'Your rights', 'Still to decide']],
+      ['/privacy', 'Privacy Policy', ['1. What we handle, and why', '2. What is public, and how files are kept', '5. Cookies and how to manage them', '7. Outside services and transfer abroad', '8. How long information is kept, and deletion', '10. Your rights and those of legal guardians', '11. Who is responsible, and where to write', '13. Changes to this policy']],
       ['/terms', 'Terms', ['Your account', 'Reports and removal', 'Prices and stock', 'LEGO and other trademarks', 'What we promise, and don’t', 'Changes to these terms', 'Still to decide']],
       ['/copyright', 'Copyright', ['Report a copyright problem', 'What happens next', 'If your own work is reported', 'Still to decide']],
     ];
@@ -19,7 +19,9 @@ export default {
       await p.goto(`${base}${path}`);
       expect(await p.getByRole('heading', { level: 1, name: h1 }).count() === 1, `${path} has no "${h1}" heading`);
       for (const h of h2s) expect(await p.getByRole('heading', { level: 2, name: h }).count() === 1, `${path} has no "${h}" section`);
-      expect(/Draft/.test(await p.locator('.lf-doc__note').innerText()), `${path} doesn't say it is a draft`);
+      // 개인정보 처리방침은 시행본, 약관 · 저작권은 아직 초안
+      if (path === '/privacy') expect(await p.getByText('Effective 1 January 2027').count() === 1 && await p.getByRole('link', { name: 'support@lefa.pics' }).count() === 1, '/privacy has no effective date or contact');
+      else expect(/Draft/.test(await p.locator('.lf-doc__note').innerText()), `${path} doesn't say it is a draft`);
     }
     // 약관에서 저작권 안내로 가는 링크
     await p.goto(`${base}/terms`);

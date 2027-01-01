@@ -251,7 +251,7 @@ export default {
     const fresh = await b.newContext({ viewport: { width: 1440, height: 982 } }); const f = ready(await fresh.newPage());
     await f.goto(`${base}/signup`);
     await f.fill('input[name=name]', 'Tour Newbie'); await f.fill('input[name=email]', `e2e-tour-new-${Date.now()}@lefa.local`); await f.fill('input[name=password]', 'testing-123');
-    await f.getByText('I agree to the Terms').click(); await f.click('button[type=submit]'); await finishWelcome(f); await f.waitForURL(/\/explore/);
+    await f.getByText('I’m 14 or older').click(); await f.getByText('I agree to the Terms').click(); await f.click('button[type=submit]'); await finishWelcome(f); await f.waitForURL(/\/explore/);
     await f.goto(`${base}/studio/media/new`); await toSource(h1(f)); await hydrated(f);
     if (auto) {
       const studio = f.getByRole('dialog', { name: 'Studio tutorial' });

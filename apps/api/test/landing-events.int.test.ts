@@ -81,7 +81,7 @@ describe.skipIf(!url)('landing and event wiring', () => {
   it('signing up with email records signup_completed once, with the campaign from the sign-up page', async () => {
     const email = `${tag}-new@t.local`;
     const f = new FormData();
-    for (const [k, v] of Object.entries({ name: 'New Land', email, password: 'landing-123', agree: 'on', next: '/studio', utm_source: 'landing', utm_campaign: camp })) f.append(`__1:${k}`, v);
+    for (const [k, v] of Object.entries({ name: 'New Land', email, password: 'landing-123', age: 'on', agree: 'on', next: '/studio', utm_source: 'landing', utm_campaign: camp })) f.append(`__1:${k}`, v);
     f.set('__args', wire.encode([undefined, { __form: 1 }]));
     const res = await web('/api/rpc/auth/signup', { method: 'POST', body: f, headers: { 'x-lefa-rpc': '1', 'cf-ipcountry': 'JP' } });
     expect(wire.decode<{ redirect?: string }>(await res.text()).redirect).toMatch(/^\/welcome\?next=%2Fstudio/);

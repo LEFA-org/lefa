@@ -16,7 +16,7 @@ const UPDATE = process.env.KO_STYLE_UPDATE === '1';
 const REPORT = process.env.KO_STYLE_REPORT === '1';
 
 // 격식체가 맞는 문서 카탈로그 (법적 문서 본문). 규칙 formal · pronoun을 건너뛴다. 다른 규칙은 여기서도 지킨다
-const FORMAL_FILES = new Set(['legal', 'legal-notices']);
+const FORMAL_FILES = new Set(['legal', 'legal-notices', 'privacy']);
 
 type Rule = 'placeholder' | 'particle' | 'blank' | 'newline' | 'formal' | 'pronoun' | 'chatbot' | 'command' | 'ratio' | 'bullet' | 'vague';
 const RULES: Rule[] = ['placeholder', 'particle', 'blank', 'newline', 'formal', 'pronoun', 'chatbot', 'command', 'ratio', 'bullet', 'vague'];

@@ -156,7 +156,7 @@ export function WaitlistForm({ entry, info: given, header, done, onViewChange }:
               <div className="lf-wlform__col">
                 <PrivacyNotice info={info} />
                 <div className="lf-wlform__consent">
-                  <Checkbox label={t('(Required) I agree to get the Open Beta alert email.')} checked={consent} disabled={pending} aria-invalid={errors.consent || undefined} aria-describedby={`${id}-consent`}
+                  <Checkbox label={t('(Required) I’m 14 or older and agree to get the Open Beta alert email.')} checked={consent} disabled={pending} aria-invalid={errors.consent || undefined} aria-describedby={`${id}-consent`}
                     onChange={(e) => { setConsent(e.currentTarget.checked); setErrors((x) => ({ ...x, consent: false })); }} />
                   <div id={`${id}-consent`}>
                     {errors.consent && <p className="lf-wlform__error" role="alert"><CircleAlert size={14} aria-hidden />{t('Agree first so we can send the alert.')}</p>}

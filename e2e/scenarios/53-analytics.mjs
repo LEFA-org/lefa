@@ -34,7 +34,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
     const { c, q } = await open();
     await q.goto(`${base}/signup`);
     await q.fill('input[name=name]', 'E2E Analyst'); await q.fill('input[name=email]', `e2e-an-${stamp}@lefa.local`); await q.fill('input[name=password]', 'testing-123');
-    await q.getByText('I agree to the Terms').click(); await q.click('button[type=submit]');
+    await q.getByText('I’m 14 or older').click(); await q.getByText('I agree to the Terms').click(); await q.click('button[type=submit]');
     await finishWelcome(q);
     await q.goto(`${base}/studio/stats`);
     await q.getByRole('heading', { name: 'Analytics', level: 1 }).waitFor();

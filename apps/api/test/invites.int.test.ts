@@ -37,7 +37,7 @@ describe.skipIf(!url)('invite links and the analytics report', () => {
   /** 메일 가입 (rpc) — 초대 쿠키를 들고 */
   const signup = async (tag: string, cookie: string, o2: Opt = {}) => {
     const f = new FormData();
-    for (const [k, v] of Object.entries({ name: `Invited ${tag}`, email: `inv-new-${tag}-${stamp}@t.local`, password: 'invited-123', agree: 'on' })) f.append(`__1:${k}`, v);
+    for (const [k, v] of Object.entries({ name: `Invited ${tag}`, email: `inv-new-${tag}-${stamp}@t.local`, password: 'invited-123', age: 'on', agree: 'on' })) f.append(`__1:${k}`, v);
     f.set('__args', wire.encode([undefined, { __form: 1 }]));
     const res = await web('/api/rpc/auth/signup', null, { ...o2, method: 'POST', body: f, headers: { 'x-lefa-rpc': '1' }, cookie });
     expect(wire.decode<{ redirect?: string }>(await res.text()).redirect).toMatch(/^\/welcome/);
