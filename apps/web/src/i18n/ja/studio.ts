@@ -215,7 +215,6 @@ export const studio: Catalog = {
   'Checking…': '確認中…',
   'Your public @name, like lefa.pics/@yourname. 3–30 letters, numbers or underscores.': '公開される @名前です（lefa.pics/@yourname のように）。英数字とアンダースコアで3〜30文字。',
   'Use @{handle}': '@{handle} を使う',
-  'By continuing with Google, you agree to the {terms} and {privacy}. You’ll pick your @handle right after.': 'Google で続けると、{terms}と{privacy}に同意したことになります。@ハンドルはこのあとすぐに決めます。',
   'Drag them into a group, make them a post, or leave them out. Posts left here each become a work draft of their own.': 'グループにドラッグするか、投稿にするか、除外できます。ここに残った投稿は、それぞれ新しい作品のドラフトになります。',
   '{items} not grouped — each becomes its own work draft': '{items} グループなし — それぞれ新しい作品のドラフトになります',
   'Handles use 3–30 letters, numbers or underscores.': 'ハンドルは英数字とアンダースコアで3〜30文字です。',

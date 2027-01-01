@@ -29,7 +29,7 @@ async function scenario({ b, base, expect, artifacts, pages }) {
   const signUp = async (q, name, email) => {
     await q.goto(`${base}/signup`);
     await q.fill('input[name=name]', name); await q.fill('input[name=email]', email); await q.fill('input[name=password]', 'testing-123');
-    await q.getByText('I agree to the Terms').click(); await q.click('button[type=submit]');
+    await q.getByText('I’m 14 or older').click(); await q.getByText('I agree to the Terms').click(); await q.click('button[type=submit]');
     await finishWelcome(q);
   };
 

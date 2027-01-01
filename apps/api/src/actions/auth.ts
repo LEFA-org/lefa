@@ -30,6 +30,7 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   if (rude) return { error: rude, fields };
   if (!/^\S+@\S+\.\S+$/.test(email)) return { error: 'Enter a valid email address.', fields };
   if (!validPassword(password)) return { error: 'Use at least 8 characters, including a number.', fields };
+  if (form.get('age') !== 'on') return { error: 'Lefa is for people aged 14 and over.', fields };
   if (form.get('agree') !== 'on') return { error: 'Please agree to the Terms and Privacy Policy.', fields };
   if (await rateLimited(`signup:${await requestIp()}`, ...LIMITS.signupPerIp)) return { error: SLOW_DOWN, fields };
   // CBT는 초대받은 메일만, 닫힘은 아무도 (계약 §1.4). 가입만으로 참여 권한이 생기지는 않는다

@@ -17,7 +17,7 @@ export default {
       const email = `e2e-${Date.now().toString(36)}@lefa.local`;
       await p.goto(`${base}/signup`);
       await p.fill('input[name=name]', 'E2E Tester'); await p.fill('input[name=email]', email); await p.fill('input[name=password]', 'testing-123');
-      await p.getByText(/I agree to the Terms|이용약관과/).click();
+      await p.getByText(/I’m 14 or older|만 14세/).click(); await p.getByText(/I agree to the Terms|이용약관과/).click();
       await p.click('button[type=submit]');
       await p.waitForURL(/explore|studio|welcome/, { timeout: 30000 });
       try { await p.getByRole('button', { name: /Vehicles|탈 것/ }).first().click({ timeout: 8000 }); await p.getByRole('button', { name: /Space|우주/ }).first().click({ timeout: 3000 }); } catch { /* 이미 끝났다 */ }

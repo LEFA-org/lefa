@@ -9,7 +9,7 @@ export default {
     try {
       await p.goto(`${base}/signup`);
       await p.fill('input[name=name]', 'Stock Builder'); await p.fill('input[name=email]', `e2e-stock-${Date.now()}@lefa.local`); await p.fill('input[name=password]', 'correct horse battery 9');
-      await p.getByText('I agree to the Terms').click();
+      await p.getByText('I’m 14 or older').click(); await p.getByText('I agree to the Terms').click();
       await p.click('button[type=submit]');
 
       // 가입 화면 옆: 실제 작품이 없으니 /showcase 의 자유 이용 사진, 출처가 보인다

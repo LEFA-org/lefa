@@ -77,7 +77,7 @@ describe.skipIf(!url)('input shape (RPC and screen data)', () => {
     const email = `sec-dup-${Date.now()}@t.local`;
     const { db } = await import('../src/lib/db'); const t = await import('@lefa/db');
     await db.insert(t.users).values({ email, passwordHash: 'x' });
-    const form = new FormData(); form.set('name', 'Dup'); form.set('email', email); form.set('password', 'abcdefg1'); form.set('agree', 'on');
+    const form = new FormData(); form.set('name', 'Dup'); form.set('email', email); form.set('password', 'abcdefg1'); form.set('age', 'on'); form.set('agree', 'on');
     const wire = await import('../src/wire');
     const body = new FormData(); body.set('__args', wire.encode([undefined, { __form: 0 }] as never)); for (const [k, v] of form) body.append(`__0:${k}`, v);
     const res = await app.request('http://lefa.local/api/rpc/auth/signup', { method: 'POST', body, headers: { 'x-lefa-rpc': '1', 'x-forwarded-for': `198.51.100.${Math.floor(Math.random() * 200) + 1}` } });

@@ -20,7 +20,7 @@ export default {
     // 가입
     await p.goto(`${base}/signup`); await settle();
     await p.fill('input[name=name]', 'Reset Tester'); await p.fill('input[name=email]', email); await p.fill('input[name=password]', 'testing-123');
-    await p.getByText('I agree to the Terms').click();
+    await p.getByText('I’m 14 or older').click(); await p.getByText('I agree to the Terms').click();
     await p.click('button[type=submit]'); await finishWelcome(p); await p.waitForURL(/\/explore/);
     // 다른 기기(다른 브라우저)에도 로그인해 둔다 — 비밀번호를 바꾸면 끊겨야 한다
     const other = await b.newContext({ storageState: await ctx.storageState() }); const o = await other.newPage();

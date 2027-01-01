@@ -10,7 +10,7 @@ export default {
       expect(await p.locator('input[name=handle]').count() === 0, 'the sign-up form still asks for a handle');
       await p.fill('input[name=name]', name);
       await p.fill('input[name=email]', `e2e-handle-${Date.now()}-${Math.random().toString(36).slice(2, 5)}@lefa.local`); await p.fill('input[name=password]', 'correct horse battery 9');
-      await p.getByText('I agree to the Terms').click(); await p.click('button[type=submit]');
+      await p.getByText('I’m 14 or older').click(); await p.getByText('I agree to the Terms').click(); await p.click('button[type=submit]');
       await p.waitForURL(/\/welcome/, { timeout: 15000 });
       await p.getByRole('heading', { name: 'Pick your @handle' }).waitFor({ timeout: 10000 });
       return p;

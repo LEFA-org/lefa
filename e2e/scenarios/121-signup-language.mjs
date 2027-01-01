@@ -17,7 +17,7 @@ export default {
         await p.goto(`${base}/signup`);
         // 가입 화면 자체는 브라우저 언어를 따른다 — 한국어 브라우저면 한국어 문구라 이름 · 약관 칸을 이름 속성으로 찾는다
         await p.fill('input[name=name]', 'Lang Tester'); await p.fill('input[name=email]', `e2e-lang-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@lefa.local`); await p.fill('input[name=password]', 'testing-123');
-        await p.locator('input[type=checkbox]').first().check({ force: true }).catch(async () => { await p.getByText(/I agree to the Terms|이용약관/).click(); });
+        for (const name of ['age', 'agree']) await p.locator(`input[name=${name}]`).check({ force: true });
         await p.click('button[type=submit]'); await p.waitForURL(/\/welcome/, { timeout: 20000 });
         await p.waitForSelector('html[data-hydrated]', { state: 'attached', timeout: 20000 });
         // 핸들 → 쓰임 → 나라: 화면 문구가 언어마다 달라 순서와 역할로 간다

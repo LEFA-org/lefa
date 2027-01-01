@@ -11,7 +11,7 @@ export default {
     try {
       await p.goto(`${base}/signup`);
       await p.fill('input[name=name]', 'Tutorial Builder'); await p.fill('input[name=email]', `e2e-gs-${Date.now()}@lefa.local`); await p.fill('input[name=password]', 'correct horse battery 9');
-      await p.getByText('I agree to the Terms').click(); await p.click('button[type=submit]'); await finishWelcome(p);
+      await p.getByText('I’m 14 or older').click(); await p.getByText('I agree to the Terms').click(); await p.click('button[type=submit]'); await finishWelcome(p);
       await p.goto(`${base}/studio`, { waitUntil: 'networkidle' });
 
       // 첫 화면 (D1 · S01): "Your first work" — 1단계(올리기)부터, 시작하는 세 길, 다른 사람의 공개 작품 예시. 숫자 카드는 아직 없다

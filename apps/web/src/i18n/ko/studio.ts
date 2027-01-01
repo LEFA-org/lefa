@@ -214,7 +214,6 @@ export const studio: Catalog = {
   'Checking…': '확인하는 중…',
   'Your public @name, like lefa.pics/@yourname. 3–30 letters, numbers or underscores.': '공개 @이름이에요(예: lefa.pics/@내이름). 영문, 숫자, 밑줄로 3~30자를 쓸 수 있어요.',
   'Use @{handle}': '@{handle} 쓰기',
-  'By continuing with Google, you agree to the {terms} and {privacy}. You’ll pick your @handle right after.': 'Google로 계속하면 {terms} 및 {privacy}에 동의하게 돼요. @핸들은 바로 다음에 정해요.',
   'Drag them into a group, make them a post, or leave them out. Posts left here each become a work draft of their own.': '그룹으로 끌어다 놓거나, 게시물로 만들거나, 제외할 수 있어요. 여기에 남은 게시물은 각각 새 작품 초안이 돼요.',
   '{items} not grouped — each becomes its own work draft': '{items} 묶지 않음 — 각각 새 작품 초안이 돼요',
   'Handles use 3–30 letters, numbers or underscores.': '핸들은 영문, 숫자, 밑줄로 3~30자예요.',

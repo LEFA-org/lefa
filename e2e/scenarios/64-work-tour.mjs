@@ -11,7 +11,7 @@ export default {
     const email = `e2e-tour-${Date.now()}@lefa.local`;
     await p.goto(`${base}/signup`);
     await p.fill('input[name=name]', 'Tour Tester'); await p.fill('input[name=email]', email); await p.fill('input[name=password]', 'testing-123');
-    await p.getByText('I agree to the Terms').click(); await p.click('button[type=submit]'); await finishWelcome(p); await p.waitForURL(/\/explore/);
+    await p.getByText('I’m 14 or older').click(); await p.getByText('I agree to the Terms').click(); await p.click('button[type=submit]'); await finishWelcome(p); await p.waitForURL(/\/explore/);
     await p.goto(`${base}/studio/projects/new`);
     if (auto) { // 켜고 돌 때는 Studio 둘러보기(84)도 첫 방문에 저절로 열려 화면을 가린다 — 건너뛰고 이 시나리오의 둘러보기로 간다
       const studio = p.getByRole('dialog', { name: 'Studio tutorial' });

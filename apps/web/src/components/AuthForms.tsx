@@ -75,6 +75,7 @@ export function SignupForm({ next, utm = {} }: { next: string; utm?: Record<stri
       <Field label={t('Name')}><Input name="name" autoComplete="name" defaultValue={state?.fields?.name} required size="lg" /></Field>
       <Field label={t('Email')}><Input name="email" type="email" autoComplete="email" defaultValue={state?.fields?.email} required size="lg" /></Field>
       <Field label={t('Password')} helper={t('At least 8 characters, including a number')}><Input name="password" type="password" autoComplete="new-password" required size="lg" /></Field>
+      <Checkbox name="age" label={t('I’m 14 or older')} />
       <Checkbox name="agree" label={t('I agree to the Terms and Privacy Policy')} />
       <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>{t('Create account')}</Button>
       <OrGoogle next={next} />
@@ -111,7 +112,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
  * 문장 안의 링크 두 개는 번역문의 {terms} · {privacy} 자리에 끼운다 */
 function GoogleNote() {
   const t = useT();
-  const parts = t('By continuing with Google, you agree to the {terms} and {privacy}. You’ll pick your @handle right after.').split(/(\{terms\}|\{privacy\})/);
+  const parts = t('By continuing with Google, you confirm you’re 14 or older and agree to the {terms} and {privacy}. You’ll pick your @handle right after.').split(/(\{terms\}|\{privacy\})/);
   return <p className="lf-caption">{parts.map((part, i) =>
     part === '{terms}' ? <Link key={i} className="lf-link" href="/terms">{t('Terms')}</Link> : part === '{privacy}' ? <Link key={i} className="lf-link" href="/privacy">{t('Privacy Policy')}</Link> : part)}</p>;
 }

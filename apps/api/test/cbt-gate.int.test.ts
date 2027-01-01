@@ -233,7 +233,7 @@ describe.skipIf(!url)('CBT gate', () => {
     const actions = await import('../src/actions/auth');
     const signup = (email: string) => {
       const f = new FormData();
-      for (const [k, v] of Object.entries({ name: 'New Person', email, password: 'abcd1234', agree: 'on' })) f.set(k, v);
+      for (const [k, v] of Object.entries({ name: 'New Person', email, password: 'abcd1234', age: 'on', agree: 'on' })) f.set(k, v);
       return form(() => actions.signup(undefined, f));
     };
     const exists = async (email: string) => (await db.select({ id: t.users.id }).from(t.users).where(o.eq(t.users.email, email))).length;

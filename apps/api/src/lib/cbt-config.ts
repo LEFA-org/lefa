@@ -4,7 +4,7 @@ import type { Phase } from './service-phase';
 export const CBT_CONFIG = {
   retentionDays: 180 as number | null, // 대기자 보관 기간, 동의한 날부터 (주인 2027-01-01). 비우면 신청이 닫힌다
   contact: 'support@lefa.pics', // 문의처. 비우면 신청이 닫힌다
-  consentVersion: '2027-01-01', // 고지 문구를 바꾸면 올린다
+  consentVersion: '2027-01-01.2', // 고지 문구를 바꾸면 올린다
   openDate: null as string | null, // OBT 개방일은 정해지지 않았다 (화면에 날짜 · 카운트다운 없음)
   privacyPath: '/privacy',
   confirmTokenHours: 24, // TBD 재신청 확인 링크

@@ -430,6 +430,9 @@ button.lf-link { padding: 0; border: 0; background: none; font: inherit; color: 
 .lf-doc h2 { margin: 16px 0 0; font-size: 18px; line-height: 28px; font-weight: 600; }
 .lf-doc p, .lf-doc ul { margin: 0; color: var(--color-text-secondary); }
 .lf-doc ul { padding-left: 20px; }
+.lf-doc__table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; line-height: 20px; color: var(--color-text-secondary); }
+.lf-doc__table th, .lf-doc__table td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--color-border-subtle); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.lf-doc__table th { font-weight: 600; color: var(--color-text-primary); }
 .lf-doc a { text-decoration: underline; color: var(--color-text-primary); }
 .lf-doc__note { padding: 12px 14px; border-radius: 10px; background: var(--color-feedback-warning-bg); color: var(--color-feedback-warning) !important; font-size: 14px; }
 /* 오픈소스 고지(/licenses): 글꼴마다 표시 · 라이선스 전문. 폰 너비에서 옆으로 넘치지 않게 줄을 바꾼다 */

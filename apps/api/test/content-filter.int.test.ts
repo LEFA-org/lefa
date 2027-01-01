@@ -51,10 +51,10 @@ describe.skipIf(!url)('content filter in the real actions', () => {
 
   it('rejects a bad display name on signup and creates no account', async () => {
     const email = `cf-signup-${stamp}@t.local`;
-    const r = await form('auth', 'signup', [['name', `Big ${BAD} head`], ['email', email], ['password', 'brick1234'], ['agree', 'on']], null);
+    const r = await form('auth', 'signup', [['name', `Big ${BAD} head`], ['email', email], ['password', 'brick1234'], ['age', 'on'], ['agree', 'on']], null);
     expect(r.data).toMatchObject({ error: SORRY });
     expect(await db.select().from(t.users).where(o.eq(t.users.email, email))).toHaveLength(0);
-    const ok = await form('auth', 'signup', [['name', 'Rina Builder'], ['email', email], ['password', 'brick1234'], ['agree', 'on']], null);
+    const ok = await form('auth', 'signup', [['name', 'Rina Builder'], ['email', email], ['password', 'brick1234'], ['age', 'on'], ['agree', 'on']], null);
     expect(ok.data?.error).toBeUndefined();
     expect(await db.select().from(t.users).where(o.eq(t.users.email, email))).toHaveLength(1);
   });
