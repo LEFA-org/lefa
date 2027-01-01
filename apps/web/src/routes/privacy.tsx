@@ -88,8 +88,8 @@ export default function Privacy() {
       <h2>{t('Who else handles your data')}</h2>
       <p>{t('We don’t sell your data or give it to others for their own use. These services handle it for us, only to run Lefa:')}</p>
       <ul>
-        <li>{t('Amazon Web Services (United States, Virginia) — the servers where Lefa and its database run, so everything you give us is stored there.')}</li>
-        <li>{t('Cloudflare (United States and other places it operates) — carries traffic between your browser and our servers.')}</li>
+        <li>{t('Supabase (Seoul, South Korea) — the database where your account, works, comments and sign-ups are stored. It runs on Amazon Web Services.')}</li>
+        <li>{t('Cloudflare (United States and other places it operates) — runs Lefa, stores the files you upload in its Asia-Pacific region, and carries traffic between your browser and Lefa.')}</li>
         <li>{t('Cloudflare Email Routing — if you write to our support address, it passes your email address and message, including attachments, on to our inbox at Google (Gmail).')}</li>
         <li>{t('Google — sign-in with Google, and email delivery once we switch on sending through Gmail. Google Gemini only for AI suggestions, if switched on.')}</li>
         <li>{t('Resend (United States) — delivers the emails we send you, such as sign-up confirmation, password reset and the Open Beta alert.')}</li>
@@ -98,7 +98,7 @@ export default function Privacy() {
       <p>{t('We share data with authorities only when the law requires it, and we tell you when we’re allowed to.')}</p>
 
       <h2>{t('Moving data to another country')}</h2>
-      <p>{t('Because Lefa runs on servers in the United States, what you give us — account details, what you upload, and your parts lists — is transferred there when you use the service, and kept as long as the rest of your data (see below). Cloudflare and Google handle some of it on the way, as listed above. If you don’t want your data handled in another country, please don’t use Lefa; you can delete your account at any time.')}</p>
+      <p>{t('Your account and works are stored in South Korea. Files you upload are kept in Cloudflare’s Asia-Pacific region, and Cloudflare, Resend and Google, listed above, handle some data in the United States and other countries. It is transferred when you use the service and kept as long as the rest of your data (see below). If you don’t want your data handled in another country, please don’t use Lefa; you can delete your account at any time.')}</p>
 
       <h2>{t('Who sees what')}</h2>
       <p>{t('Your email is never shown to other people. Private projects and files are visible only to you; that limit is enforced on our servers, not just in the page. Our staff see your data only to handle reports, rights checks and support, and each such action is logged.')}</p>
@@ -146,7 +146,6 @@ export default function Privacy() {
         <li>{t('How long the audit log, report and appeal records and error logs are kept, and how long backups are kept after an account is deleted.')}</li>
         <li>{t('How long visit, sign-up and share counts are kept, and whether you can switch counting off (for example by honouring your browser’s Do Not Track or Global Privacy Control setting).')}</li>
         <li>{t('The minimum age to sign up, and what we need from a parent or guardian under that age.')}</li>
-        <li>{t('Which service sends our email, and whether we move storage or backups out of the United States.')}</li>
         <li>{t('How quickly we answer requests to see, fix or delete data.')}</li>
       </ul>
     </DocPage>
