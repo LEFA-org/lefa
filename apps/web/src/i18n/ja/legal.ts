@@ -154,4 +154,12 @@ export const legal: Catalog = {
   'A photo that an edited copy or a newer result replaces is deleted from our servers after about 7 days.': '編集したコピーや新しい結果に置き換えられた写真は、約7日後にサーバーから削除します。',
   'When you download your data, it includes files you haven’t used anywhere yet, and which file was made from which.': 'データをダウンロードすると、まだどこにも使っていないファイルと、どのファイルがどのファイルから作られたかも含まれます。',
   'When you open Media Lab from a work, where you were on that work is remembered only in your browser, for 15 minutes. We don’t receive it.': '作品からMedia Lab を開くと、その作品で見ていた位置を15分間だけお使いのブラウザに記憶します。サーバーには送りません。',
+  'Open Beta alerts and the closed beta': 'オープンベータのお知らせとクローズドベータ',
+  'If you ask for the Open Beta alert, we keep your email, how you build (only if you choose it), where on Lefa you signed up, the campaign tags in the link you followed, your language, and when you agreed. We use them only for the alert and to see which pages bring sign-ups. You don’t need an account.': 'オープンベータのお知らせを申し込むと、メールアドレス、作り方（選んだ場合のみ）、Lefa のどの画面で申し込んだか、たどったリンクのキャンペーンタグ、言語、同意した日時を保存します。お知らせの送信と、どの画面から申し込みがあるかの確認にだけ使います。アカウントは不要です。',
+  'You can cancel from Manage sign-up at any time, and we stop emailing you. The address is deleted when the {n} days from your agreement end.': '「登録の管理」からいつでも取り消せます。取り消すとメールは送りません。メールアドレスは、同意した日から {n} 日が過ぎると削除します。',
+  'The alert isn’t tied to an account, so deleting an account doesn’t remove it. Write to us if you want it deleted sooner.': 'お知らせの申し込みはアカウントと結び付いていないため、アカウントを削除しても消えません。早く削除したい場合はお問い合わせください。',
+  'For closed beta testers we record the invited email or account, who approved or removed access, and when. A reason for removing access goes to our staff log.': 'クローズドベータの参加者については、招待したメールアドレスまたはアカウント、誰がいつ承認・取り消ししたかを記録します。取り消しの理由は運営記録に残ります。',
+  'When you ask to make a work or creator profile public during the closed beta, we keep a copy of exactly what you chose to show and the permissions you gave, such as featuring it on our social media.': 'クローズドベータ中に作品やクリエイタープロフィールの公開を申請すると、公開するように選んだ内容の控えと、SNS での紹介などの同意内容を保存します。',
+  'Resend (United States) — delivers the emails we send you, such as sign-up confirmation, password reset and the Open Beta alert.': 'Resend（米国）— 登録の確認、パスワードの再設定、オープンベータのお知らせなど、私たちが送るメールを配信します。',
+  'Open Beta alert sign-ups: {n} days from when you agreed.': 'オープンベータのお知らせの申し込み：同意した日から {n} 日間。',
 };

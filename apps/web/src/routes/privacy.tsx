@@ -1,3 +1,4 @@
+import { CBT_CONFIG } from '@api/lib/cbt-config';
 import { DocPage, rich } from '@/components/DocPage';
 import Link from '@/components/Link';
 import { useT } from '@/lib/i18n';
@@ -75,6 +76,15 @@ export default function Privacy() {
       <h2>{t('Parts and prices')}</h2>
       <p>{t('To estimate prices we ask BrickLink about part numbers and colours only — never anything about you — and a currency-rate service about currency codes only. Lefa doesn’t sell parts; a buy plan is a file you take to BrickLink yourself.')}</p>
 
+      <h2>{t('Open Beta alerts and the closed beta')}</h2>
+      <ul>
+        <li>{t('If you ask for the Open Beta alert, we keep your email, how you build (only if you choose it), where on Lefa you signed up, the campaign tags in the link you followed, your language, and when you agreed. We use them only for the alert and to see which pages bring sign-ups. You don’t need an account.')}</li>
+        <li>{t('You can cancel from Manage sign-up at any time, and we stop emailing you. The address is deleted when the {n} days from your agreement end.', { n: CBT_CONFIG.retentionDays! })}</li>
+        <li>{t('The alert isn’t tied to an account, so deleting an account doesn’t remove it. Write to us if you want it deleted sooner.')}</li>
+        <li>{t('For closed beta testers we record the invited email or account, who approved or removed access, and when. A reason for removing access goes to our staff log.')}</li>
+        <li>{t('When you ask to make a work or creator profile public during the closed beta, we keep a copy of exactly what you chose to show and the permissions you gave, such as featuring it on our social media.')}</li>
+      </ul>
+
       <h2>{t('Who else handles your data')}</h2>
       <p>{t('We don’t sell your data or give it to others for their own use. These services handle it for us, only to run Lefa:')}</p>
       <ul>
@@ -82,6 +92,7 @@ export default function Privacy() {
         <li>{t('Cloudflare (United States and other places it operates) — carries traffic between your browser and our servers.')}</li>
         <li>{t('Cloudflare Email Routing — if you write to our support address, it passes your email address and message, including attachments, on to our inbox at Google (Gmail).')}</li>
         <li>{t('Google — sign-in with Google, and email delivery once we switch on sending through Gmail. Google Gemini only for AI suggestions, if switched on.')}</li>
+        <li>{t('Resend (United States) — delivers the emails we send you, such as sign-up confirmation, password reset and the Open Beta alert.')}</li>
         <li>{t('YouTube or Vimeo — when you paste a link to a video (our server asks for its title), and if a project embeds a video, only once you press play on it. We use YouTube’s no-cookie player; the video site then sees that you opened it.')}</li>
       </ul>
       <p>{t('We share data with authorities only when the law requires it, and we tell you when we’re allowed to.')}</p>
@@ -112,6 +123,7 @@ export default function Privacy() {
         <li>{t('Import files: 7 days after an import finishes, 30 days if you never finish it.')}</li>
         <li>{t('Your data download: 7 days.')}</li>
         <li>{t('Rate-limit counters: about a day.')}</li>
+        <li>{t('Open Beta alert sign-ups: {n} days from when you agreed.', { n: CBT_CONFIG.retentionDays! })}</li>
         <li>{t('Visit, sign-up and share counts: not decided yet (see below).')}</li>
         <li>{t('Refused Litor Syncs: 30 days at most.')}</li>
         <li>{t('Your account data: until you delete your account, then removed right away (see above).')}</li>

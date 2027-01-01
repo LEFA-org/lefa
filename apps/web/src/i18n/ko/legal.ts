@@ -154,4 +154,12 @@ export const legal: Catalog = {
   'A photo that an edited copy or a newer result replaces is deleted from our servers after about 7 days.': '고친 사본이나 더 새로운 결과로 바뀐 사진은 약 7일 뒤 서버에서 지워요.',
   'When you download your data, it includes files you haven’t used anywhere yet, and which file was made from which.': '내 데이터를 내려받으면 아직 어디에도 쓰지 않은 파일과, 어떤 파일이 어떤 파일에서 만들어졌는지도 함께 들어 있어요.',
   'When you open Media Lab from a work, where you were on that work is remembered only in your browser, for 15 minutes. We don’t receive it.': '작품에서 미디어 랩을 열면 그 작품에서 보던 자리는 15분 동안 내 브라우저에만 기억해요. 우리 서버로는 보내지 않아요.',
+  'Open Beta alerts and the closed beta': '오픈 베타 알림과 클로즈 베타',
+  'If you ask for the Open Beta alert, we keep your email, how you build (only if you choose it), where on Lefa you signed up, the campaign tags in the link you followed, your language, and when you agreed. We use them only for the alert and to see which pages bring sign-ups. You don’t need an account.': '오픈 베타 알림을 신청하면 이메일, 만드는 방식(고른 경우에만), Lefa의 어느 화면에서 신청했는지, 따라온 링크의 캠페인 태그, 언어, 동의한 때를 보관해요. 알림을 보내고 어느 화면에서 신청이 들어오는지 보는 데에만 써요. 계정은 없어도 돼요.',
+  'You can cancel from Manage sign-up at any time, and we stop emailing you. The address is deleted when the {n} days from your agreement end.': '‘신청 관리’에서 언제든 취소할 수 있고, 취소하면 메일을 보내지 않아요. 이메일 주소는 동의한 날부터 {n}일이 지나면 지워요.',
+  'The alert isn’t tied to an account, so deleting an account doesn’t remove it. Write to us if you want it deleted sooner.': '알림 신청은 계정과 이어져 있지 않아서 계정을 삭제해도 지워지지 않아요. 더 일찍 지우고 싶으면 문의해 주세요.',
+  'For closed beta testers we record the invited email or account, who approved or removed access, and when. A reason for removing access goes to our staff log.': '클로즈 베타 참여자는 초대한 이메일이나 계정, 누가 언제 승인하거나 회수했는지를 기록해요. 회수한 이유는 운영 기록에 남아요.',
+  'When you ask to make a work or creator profile public during the closed beta, we keep a copy of exactly what you chose to show and the permissions you gave, such as featuring it on our social media.': '클로즈 베타 중에 작품이나 창작자 프로필의 공개를 요청하면, 보여 주기로 고른 내용의 사본과 SNS 소개처럼 내가 한 동의를 보관해요.',
+  'Resend (United States) — delivers the emails we send you, such as sign-up confirmation, password reset and the Open Beta alert.': 'Resend(미국) — 가입 확인, 비밀번호 재설정, 오픈 베타 알림처럼 우리가 보내는 메일을 대신 전달해요.',
+  'Open Beta alert sign-ups: {n} days from when you agreed.': '오픈 베타 알림 신청: 동의한 날부터 {n}일.',
 };
