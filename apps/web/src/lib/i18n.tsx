@@ -1,7 +1,7 @@
 // 화면 언어 (영어 · 한국어 · 일본어). 영어 문장이 그대로 키다 — t('Plan purchase')는 한국어 카탈로그에서 '구매 계획'을 찾고, 없으면 영어 그대로.
 // 언어는 lefa_lang 쿠키(계정 메뉴 › Language), 없으면 브라우저 언어(Accept-Language, 한국 · 일본에서 접속하면 그 언어를 먼저), 그것도 아니면 영어
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { CATALOGS } from '@/i18n';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { CATALOGS, hasCatalog, loadCatalog } from '@/i18n';
 import { plural as enPlural } from '@api/lib/view';
 
 import { LOCALES, isPaused, pickLocale, type Locale } from '@api/lib/locale';
@@ -53,15 +53,20 @@ export function makeT(locale: Locale, base = Date.now()): T {
   return t;
 }
 
-const LocaleCtx = createContext<{ locale: Locale; now: number }>({ locale: 'en', now: 0 });
+const LocaleCtx = createContext<{ locale: Locale; now: number; loaded: number }>({ locale: 'en', now: 0, loaded: 0 });
 export function I18nProvider({ locale, now, children }: { locale: Locale; now: number; children: ReactNode }) {
-  const value = useMemo(() => ({ locale, now }), [locale, now]);
+  // 새로 고침 없이 언어가 바뀌는 길(가입 직후 welcome)에서는 브라우저가 그 언어의 카탈로그를 마저 받고 다시 그린다
+  const [loaded, setLoaded] = useState(0);
+  // 없었는지는 그릴 때 본다: 그린 뒤 · 효과가 돌기 전에 도착해도 다시 그려야 한다
+  const missing = !hasCatalog(locale);
+  useEffect(() => { if (missing) loadCatalog(locale).then(() => setLoaded((n) => n + 1), () => {}); }, [locale, missing]);
+  const value = useMemo(() => ({ locale, now, loaded }), [locale, now, loaded]);
   return <LocaleCtx.Provider value={value}>{children}</LocaleCtx.Provider>;
 }
 export const useLocale = () => useContext(LocaleCtx).locale;
 export function useT(): T {
-  const { locale, now } = useContext(LocaleCtx);
-  return useMemo(() => makeT(locale, now || undefined), [locale, now]);
+  const { locale, now, loaded } = useContext(LocaleCtx);
+  return useMemo(() => makeT(locale, now || undefined), [locale, now, loaded]);
 }
 
 /** 언어를 바꾼다 — 쿠키에 적고 다시 그린다 (서버가 그리는 첫 HTML도 같은 언어로) */

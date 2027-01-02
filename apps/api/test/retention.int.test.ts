@@ -40,13 +40,14 @@ describe.skipIf(!url)('retention sweep', () => {
   it('rewrites old visitor values so the same visitor on one day still counts once', async () => {
     const owner = user; const old = ago(91).slice(0, 10); const recent = ago(89).slice(0, 10);
     const view = (day: string, visitor: string) => db.execute(o.sql`insert into page_views (target_kind, target_id, owner_id, day, visitor) values ('project', ${randomUUID()}, ${owner}, ${day}, ${visitor})`);
-    await view(old, 'aaa'); await view(old, 'aaa'); await view(old, 'bbb'); await view(recent, 'ccc');
+    // 'zz-'는 바꾼 값(16진수 해시)에 우연히 나올 수 없는 글자
+    await view(old, 'zz-one'); await view(old, 'zz-one'); await view(old, 'zz-two'); await view(recent, 'ccc');
     const values = async (day: string) => (await q<{ visitor: string }>(o.sql`select visitor from page_views where owner_id = ${owner} and day = ${day} order by visitor`)).map((r) => r.visitor);
 
     await sweep();
     const after = await values(old);
     expect(after).toHaveLength(3);
-    expect(after.every((v) => v.startsWith('x:') && !v.includes('aaa') && !v.includes('bbb'))).toBe(true);
+    expect(after.every((v) => v.startsWith('x:') && !v.includes('zz-'))).toBe(true);
     expect(new Set(after).size).toBe(2);
     expect(await values(recent)).toEqual(['ccc']);
 

@@ -6,6 +6,7 @@ import { useLoaderData } from 'react-router';
 import { saveOnboarding } from '@/actions/settings';
 import { HandleField } from '@/components/HandleField';
 import { Logo } from '@/components/Logo';
+import { loadCatalog } from '@/i18n';
 import { apiClientLoader } from '@/lib/api';
 import { LANG_COOKIE, useT } from '@/lib/i18n';
 import { title } from '@/lib/meta';
@@ -49,7 +50,7 @@ export default function Welcome() {
   const caption = shots[Math.max(0, step - 1) % Math.max(1, shots.length)]; // 핸들 단계(0)도 첫 사진부터
   const primary = step < 3 ? t('Continue') : role === 'builder' ? t('Start building') : t('Start exploring');
   // 고른 나라가 화면 언어를 정한다: 한국 → 한국어, 일본 → 일본어, 나머지 나라는 영어 (끝나고 화면이 다시 그려질 때 바뀐다). 나라를 보이지 않기로 했으면(null) 지금 언어 그대로
-  const rememberLanguage = () => { try { if (country === null) return; document.cookie = `${LANG_COOKIE}=${languageForCountry(country)}; path=/; max-age=31536000; samesite=lax`; } catch { /* 쿠키를 못 써도 괜찮다 */ } };
+  const rememberLanguage = () => { try { if (country === null) return; const lang = languageForCountry(country); document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=31536000; samesite=lax`; void loadCatalog(lang).catch(() => {}); } catch { /* 쿠키를 못 써도 괜찮다 */ } };
   const go = () => { if (step === 2) rememberLanguage(); if (step < 3) setStep(step + 1); else void finish('save'); };
   const canGo = step === 0 ? handleOk : step === 1 ? !!role : true;
 

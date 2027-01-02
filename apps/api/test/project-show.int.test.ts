@@ -71,7 +71,8 @@ describe.skipIf(!url)('project show page loader', () => {
     expect(data.build).toBeNull();
     const json = JSON.stringify(data);
     expect(json).not.toContain(rev);
-    expect(json).not.toMatch(/"revisionId"|"partIds"|"live"|"view"|"position"|9001|33\.5/);
+    // 부품 번호는 따옴표까지 맞춘다: 무작위 UUID · 시각에도 9001이 들어갈 수 있다
+    expect(json).not.toMatch(/"revisionId"|"partIds"|"live"|"view"|"position"|"9001"|11\.5,22\.5,33\.5/);
   };
 
   beforeAll(async () => {

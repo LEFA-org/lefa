@@ -29,6 +29,34 @@ const cloudflareHeaders = (): Plugin => ({
     ].join('\n') });
   },
 });
+// 번역 카탈로그: 브라우저는 화면 언어 하나만 받는다. 서버(SSR)와 테스트는 src/i18n/index.ts(둘 다)를 그대로 쓰고, 브라우저에서만 index.browser.ts로 바꿔 끼운다.
+// 서버는 첫 HTML에 그 언어 파일의 modulepreload를 넣는다 — 진입점이 실행된 뒤에야 받기 시작하면 한 번 더 기다린다. 파일 이름은 브라우저 빌드(먼저 돈다)에서 적어 둔다
+const localeSplit = (): Plugin => {
+  const both = fileURLToPath(new URL('./src/i18n/index.ts', import.meta.url));
+  const one = fileURLToPath(new URL('./src/i18n/index.browser.ts', import.meta.url));
+  const chunks: Record<string, string> = {};
+  return {
+    name: 'lefa-locale-split',
+    enforce: 'pre',
+    async resolveId(source, importer, options) {
+      if (source === 'virtual:locale-chunks') return '\0locale-chunks';
+      if (this.environment.name !== 'client' || !/(^|\/)i18n$/.test(source)) return null;
+      const found = await this.resolve(source, importer, { ...options, skipSelf: true });
+      return found?.id === both ? one : null;
+    },
+    load(id) {
+      if (id === '\0locale-chunks') return `export default ${JSON.stringify(this.environment.name === 'client' ? {} : chunks)};`;
+      return null;
+    },
+    generateBundle(_, bundle) {
+      if (this.environment.name !== 'client') return;
+      for (const file of Object.values(bundle)) {
+        const lang = file.type === 'chunk' ? /\/src\/i18n\/(ko|ja)\.ts$/.exec(file.facadeModuleId ?? '')?.[1] : undefined;
+        if (lang) chunks[lang] = `/${file.fileName}`;
+      }
+    },
+  };
+};
 // 피드백에 함께 적는 서비스 버전 (빌드한 커밋). git이 없으면 'unknown'
 const version = (() => { try { return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return 'unknown'; } })();
 export default defineConfig(async ({ mode }) => {
@@ -38,6 +66,7 @@ export default defineConfig(async ({ mode }) => {
   return {
   define: { __APP_VERSION__: JSON.stringify(process.env.APP_VERSION || version) },
   plugins: [
+    localeSplit(),
     ...(cloudflareTarget ? [(await import('@cloudflare/vite-plugin')).cloudflare({ viteEnvironment: { name: 'ssr' } }), cloudflareHeaders()] : []),
     reactRouter(),
     devSecurity(),
