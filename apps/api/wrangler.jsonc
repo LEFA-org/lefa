@@ -10,6 +10,9 @@
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },
+  // DB(Supabase, 서울) 옆에서 돈다. 요청 하나가 DB를 여러 번 왕복해서, 접속자에 가까운 거점(미국일 수 있다)에서 돌면 왕복마다 130ms가 든다.
+  // fetch 요청에만 적용된다 (Cron은 그대로). DB 리전을 옮기면 여기도 바꾼다
+  "placement": { "region": "aws:ap-northeast-2" },
   "hyperdrive": [
     // `wrangler hyperdrive create lefa-db --caching-disabled`로 만든 값(2026-12-26 운영). 로컬은 localConnectionString (DATABASE_URL이 있으면 그쪽이 우선하지 않는다 — 바인딩이 먼저)
     { "binding": "HYPERDRIVE", "id": "0c2dcd03043f4cffa6aa0d2c365b3bf5", "localConnectionString": "postgres://lefa_owner:local@127.0.0.1:54329/lefa" }
