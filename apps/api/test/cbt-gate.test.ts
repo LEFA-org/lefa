@@ -11,7 +11,7 @@ import app from '../src/app';
 
 /** 계약 §1.1의 표. 여기에 없는 것은 모두 M이어야 한다 */
 const LOADER_LIST: Record<Exclude<RouteClass, 'M' | 'O'>, string[]> = {
-  P: ['home', 'login', 'profile', 'project', 'reset', 'reset-token', 'root', 'short-link', 'verify-email', 'waitlist', 'waitlist-cancel', 'waitlist-confirm'],
+  P: ['cbt-apply', 'cbt-apply-status', 'home', 'login', 'profile', 'project', 'reset', 'reset-token', 'root', 'short-link', 'verify-email', 'waitlist', 'waitlist-cancel', 'waitlist-confirm'],
   S: ['access', 'settings'],
 };
 const ACCOUNT_ACTIONS = ['publication.cancel', 'publication.narrow', 'publication.withdraw', 'settings.changePassword', 'settings.deleteMyAccount', 'settings.logoutOthers', 'settings.requestDataExport', 'settings.resendVerification', 'settings.revokeToken'];
@@ -52,7 +52,7 @@ describe('the gate’s allow list', () => {
     expect(all.length).toBeGreaterThan(100); // 모듈을 실제로 훑었다
     for (const [mod, fn] of all) {
       const name = `${mod}.${fn}`;
-      const want: RouteClass = mod === 'auth' || mod === 'waitlist' ? 'P' : ['cbt', 'publication-review', 'ops-waitlist'].includes(mod) ? 'O' : ACCOUNT_ACTIONS.includes(name) ? 'S' : 'M';
+      const want: RouteClass = mod === 'auth' || mod === 'waitlist' || mod === 'cbt-apply' ? 'P' : ['cbt', 'publication-review', 'ops-waitlist', 'ops-cbt-apply'].includes(mod) ? 'O' : ACCOUNT_ACTIONS.includes(name) ? 'S' : 'M';
       expect(classify('POST', `/api/rpc/${mod}/${fn}`), name).toBe(want);
     }
     for (const name of ACCOUNT_ACTIONS) expect(all.map(([m, f]) => `${m}.${f}`), name).toContain(name);
@@ -77,7 +77,7 @@ describe('screen moves', () => {
   const urls = { appUrl: 'https://lefa.pics', betaUrl: 'https://beta.lefa.pics' };
   const move = (path: string, over: Partial<MoveInput> = {}) => screenMove({ phase: 'CBT', site: 'main', access: 'anon', path, ...urls, ...over });
   const WORK = ['/studio', '/studio/projects/1', '/library', '/settings/account', '/notifications', '/feedback/1', '/orders', '/checkout/1', '/get-parts/1', '/connect/litor', '/welcome', '/collections/1', '/ops', '/projects/1/build', '/login', '/signup', '/reset/t', '/verify-email/t', '/access'];
-  const PUBLIC = ['/', '/waitlist', '/waitlist/cancel', '/waitlist/confirm', '/projects/1', '/@kim', '/u/kim', '/r/abc', '/privacy', '/terms', '/copyright', '/licenses'];
+  const PUBLIC = ['/', '/apply', '/waitlist', '/waitlist/cancel', '/waitlist/confirm', '/projects/1', '/@kim', '/u/kim', '/r/abc', '/privacy', '/terms', '/copyright', '/licenses'];
   const OTHER = ['/explore', '/search', '/creators', '/about', '/help', '/parts', '/tools/media', '/posts/1', '/@kim/series/1', '/founding-creators', '/nothing', '/studiox'];
 
   it('CBT main: work goes to beta with its query, public stays, the rest goes home — whoever you are', () => {

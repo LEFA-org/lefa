@@ -1,0 +1,27 @@
+/* CBT 참여 신청 (시안 11 · 12): 폼은 waitlist.css의 것을 쓰고, 여기에는 신청에만 있는 것. 색 · 반지름은 Ultima 토큰만, 그림자 없음 */
+.lf-apply__trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.lf-obt .ult-textarea textarea { min-width: 0; }
+
+/* 신청 상태 (시안 11-3 · 12c): 상태 줄 + 사실 + 진행 단계를 한 상자에 */
+.lf-apstatus { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.lf-apstatus .lf-wlhead { margin-bottom: 0; }
+.lf-apstatus .lf-wlhead p b { color: var(--color-text-primary); font-weight: 600; overflow-wrap: anywhere; }
+.lf-apstatus__box { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--color-border-subtle); background: var(--color-bg-canvas); }
+.lf-apstatus__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
+.lf-apstatus__box dl { display: flex; flex-direction: column; gap: 8px; margin: 0; font-size: 14px; line-height: 20px; }
+.lf-apstatus__box dl > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px; }
+.lf-apstatus__box dt { color: var(--color-text-secondary); }
+.lf-apstatus__box dd { margin: 0; overflow-wrap: anywhere; }
+.lf-apstatus__steps { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
+.lf-apstatus__steps li { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 8px; }
+.lf-apstatus__steps li svg { margin-top: 2px; }
+.lf-apstatus__steps li[data-done] { color: var(--color-text-primary); }
+.lf-apstatus__steps li[data-done] svg { color: var(--color-feedback-success); }
+.lf-apstatus__note { margin: 0; text-align: center; font-size: 12px; line-height: 18px; color: var(--color-text-secondary); }
+
+/* 시안의 입력 이름표: 대문자 작은 글씨가 아니라 문장 그대로 16px 굵게 (기존 알림 신청 폼은 그대로) */
+.lf-obt--apply .ult-field__label { text-transform: none; letter-spacing: 0; font-size: 16px; line-height: 24px; font-weight: 600; color: var(--color-text-primary); }
+.lf-obt--apply .ult-field__required { margin-left: 4px; }
+.lf-apply__opt { font-size: 12px; font-weight: 400; color: var(--color-text-secondary); }
+/* 시안의 글 링크는 밑줄이 있다 */
+.lf-obt--apply .lf-obt__textlink { text-decoration: underline; text-underline-offset: 4px; }

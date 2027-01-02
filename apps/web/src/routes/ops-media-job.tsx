@@ -5,6 +5,7 @@ import { apiClientLoader } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { title } from '@/lib/meta';
 import type { load } from '@api/loaders/ops-media-job';
+import '@/styles/ops-pages.css';
 
 export const clientLoader = apiClientLoader<typeof load>('ops-media-job');
 export { HydrateFallback } from '@/components/PageLoading';

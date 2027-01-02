@@ -12,6 +12,7 @@ import { useRouter } from '@/lib/navigation';
 import { apiClientLoader, type Loaded } from '@/lib/api';
 import { title } from '@/lib/meta';
 import type { load } from '@api/loaders/ops-quote';
+import '@/styles/ops-pages.css';
 
 export const clientLoader = apiClientLoader<typeof load>('ops-quote');
 export { HydrateFallback } from '@/components/PageLoading';

@@ -100,7 +100,9 @@ export const ROUTES = [
   R('/projects/:id/build', 'public', (fx) => fx.project && `/projects/${fx.project}/build`, { state: 'build mode (full screen)' }),
 
   // Ops (운영자만)
-  R('/ops', 'staff', '/ops', { landing: '/ops/reports', state: 'redirects to /ops/reports' }),
+  R('/ops', 'staff', '/ops'), // Today — 옛 리다이렉트(/ops/reports)는 없어졌다
+  R('/ops/testers', 'staff', '/ops/testers'),
+  R('/ops/inbox', 'staff', '/ops/inbox'),
   R('/ops/reports', 'staff', '/ops/reports'),
   R('/ops/reports/:kind/:id', 'staff', (fx) => fx.post && `/ops/reports/post/${fx.post}`),
   R('/ops/applications', 'staff', '/ops/applications'),
@@ -173,6 +175,8 @@ export const EXCLUDED = {
   '/waitlist': 'OBT 대기 신청 자리 — 작업 B가 채우기 전에는 404',
   '/waitlist/cancel': '대기 신청 철회 링크 자리 — 작업 B가 채우기 전에는 404',
   '/waitlist/confirm': '대기 재신청 확인 링크 자리 — 작업 B가 채우기 전에는 404',
+  '/apply': 'CBT 참여 신청 — CBT_APPLY_ENABLED=1 · E2E_SERVICE_PHASE=CBT일 때만 열린다 — 시나리오 363-cbt-apply가 본다',
+  '/apply/status': '메일 링크의 신청 상태 · 철회 (스위치가 꺼져도 열린다) — E2E_SERVICE_PHASE=CBT일 때만 — 시나리오 363-cbt-apply가 본다',
   '/ops/publications/:id': '검토 요청이 있어야 열린다 — 시나리오 370-cbt-access가 만들어 열어 본다',
   '/studio/projects/:id/public': '작품 공개 승인 자리 — 작업 C가 채우기 전에는 404',
   '/u/:handle/series/:id': '시리즈는 만든 것이 있어야 열린다 — 292-creator-series가 만들어 열어 본다',
@@ -196,8 +200,6 @@ export const KNOWN_FAILING = {
   '/notifications @ member': { intermittent: true, reason: 'product a11y: the actor’s initials on the avatar fail colour contrast in the light theme for some avatar tones (tone comes from the user id, so it differs per seed) (axe color-contrast, serious)', problem: /^axe color-contrast \(serious\)/ },
   '/projects/:id/build @ anon': { reason: 'product a11y: the primary button text fails colour contrast in build mode (axe color-contrast, serious)', problem: /^axe color-contrast \(serious\)/ },
   '/projects/:id/build @ member': { reason: 'product a11y: the primary button text fails colour contrast in build mode (axe color-contrast, serious)', problem: /^axe color-contrast \(serious\)/ },
-  '/ops/entitlements @ staff': { reason: 'product layout: the Ops table is wider than a 390px phone (page scrolls sideways); Ops is a staff console, so this may be accepted instead of fixed', problem: /^sideways scroll at 390px/ },
-  '/ops/media @ staff': { reason: 'product layout: the Ops › Media table is wider than a 390px phone (page scrolls sideways); Ops is a staff console, so this may be accepted instead of fixed', problem: /^sideways scroll at 390px/ },
   '/studio/media/:jobId @ creator': { reason: 'product a11y: an older export job that was stopped or interrupted shows an Alert but no page heading (the heading exists only while rendering / ready)', problem: /^no visible heading/ },
 };
 

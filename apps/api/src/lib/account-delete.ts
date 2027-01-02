@@ -9,6 +9,7 @@ import { db } from './db';
 import { NO_PASSWORD } from './google';
 import { forgetPublications } from './publication-write';
 import { remove } from './storage';
+import { sha256 } from './waitlist-mail';
 
 /** 결제가 끝나 진행 중인 주문 — 이게 있으면 탈퇴할 수 없다 (배송 · 환불을 마쳐야 한다) */
 export const ACTIVE_ORDER_STATES = ['paid', 'procuring', 'receiving', 'packing', 'shipped', 'procurement_exception'] as const;
@@ -108,6 +109,9 @@ export async function deleteAccount(userId: string): Promise<DeleteResult> {
     // CBT · OBT (0080): 공개 승인 기록(사본은 아래 media와 함께) · 참여 권한 (이 메일에 남긴 초대 포함 — 메일을 풀기 전에)
     await forgetPublications(tx, userId);
     await tx.execute(sql`delete from cbt_access where user_id = ${userId} or email_key = (select lower(trim(email)) from users where id = ${userId})`);
+    // 이 메일로 낸 CBT 참여 신청 (0081 — 메일은 해시로 찾는다). 접수할 때와 같은 정규화(lib/waitlist normalizeEmail: trim · toLowerCase)로 해시를 만든다 — SQL의 lower · btrim은 규칙이 달라 어긋날 수 있다
+    const [owner] = await tx.execute(sql`select email from users where id = ${userId}`) as unknown as { email: string | null }[];
+    if (owner?.email) await tx.execute(sql`delete from cbt_applications where email_hash = ${sha256(owner.email.trim().toLowerCase())}`);
 
     // 프로필은 이름만 남은 빈 껍데기 (남은 댓글 · 알림의 이름이 "Deleted account")
     await tx.execute(sql`update profiles set display_name = ${DELETED_NAME}, handle = null, bio = '', location = '', links = '[]'::jsonb,

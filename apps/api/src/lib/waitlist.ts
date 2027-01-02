@@ -14,6 +14,7 @@ import { rateLimited, requestIp } from './limits';
 import { LOCALES, pickLocale, type Locale } from './locale';
 import { sendMailQuiet } from './outbox';
 import { phase } from './service-phase';
+import { expireApplications } from './cbt-apply-expiry';
 import { confirmLink, issueToken, manageLink, serviceUrl, sha256, waitlistMail } from './waitlist-mail';
 
 type CreatorType = (typeof WAITLIST_CREATOR_TYPES)[number];
@@ -35,15 +36,15 @@ export const errorCode = (e: unknown): string => {
   const x = e as { code?: unknown; name?: unknown; cause?: { code?: unknown } } | null;
   return String(x?.cause?.code ?? x?.code ?? x?.name ?? 'error');
 };
-const later = (what: string, work: () => Promise<void>) => runInBackground(work().catch((e) => console.error(`[waitlist] ${what} failed: ${errorCode(e)}`)));
-const label = (v: unknown) => (typeof v === 'string' && v.length <= 200 ? cleanLabel(v) : null);
+export const later = (what: string, work: () => Promise<void>) => runInBackground(work().catch((e) => console.error(`[waitlist] ${what} failed: ${errorCode(e)}`)));
+export const label = (v: unknown) => (typeof v === 'string' && v.length <= 200 ? cleanLabel(v) : null);
 
 const [ipLimit, ipWindow] = CBT_CONFIG.perIp;
 /** 신청 · 관리 링크의 IP 한도 (IP 원문은 키에 남기지 않는다) */
 const ipLimited = async () => rateLimited(`waitlist-ip:${sha256(await requestIp()).slice(0, 16)}`, ipLimit, ipWindow);
 /** 한 메일 주소로 보내는 메일 수 — 넘으면 메일만 보내지 않는다 */
 const mailLimited = (hash: string) => rateLimited(`waitlist-mail:${hash.slice(0, 32)}`, ...CBT_CONFIG.perEmail);
-async function requestLocale(): Promise<Locale> {
+export async function requestLocale(): Promise<Locale> {
   const h = await headers();
   return pickLocale((await cookies()).get('lefa_lang')?.value, h.get('accept-language'), h.get('cf-ipcountry'));
 }
@@ -127,7 +128,7 @@ export async function manageTarget(token: unknown): Promise<{ email: string; cre
     .innerJoin(waitlistSignups, eq(waitlistSignups.id, waitlistTokens.signupId)).where(usable(token, 'manage'));
   return s?.email ? { email: maskEmail(s.email), createdAt: s.createdAt } : null;
 }
-const maskEmail = (email: string) => { const at = email.lastIndexOf('@'); return `${email.slice(0, Math.min(2, at))}•••${email.slice(at)}`; };
+export const maskEmail = (email: string) => { const at = email.lastIndexOf('@'); return `${email.slice(0, Math.min(2, at))}•••${email.slice(at)}`; };
 /** 이 신청에 남은 토큰을 모두 못 쓰게 — 예전 확인 링크가 나중의 철회를 되돌리지 않게 */
 const burn = (tx: Pick<typeof db, 'update'>, signupId: string) => tx.update(waitlistTokens).set({ usedAt: new Date() }).where(and(eq(waitlistTokens.signupId, signupId), isNull(waitlistTokens.usedAt)));
 
@@ -173,6 +174,8 @@ async function expireSignups(hash?: string): Promise<void> {
 /** 워커의 정리 작업이 부른다: 만료 삭제 · 지난 토큰 · 멈춘 발송 */
 export async function sweepWaitlist(): Promise<void> {
   await expireSignups();
+  // CBT 참여 신청도 같은 기한 정리 (lib/cbt-apply-expiry). 실패해도 아래 발송 정산을 건너뛰지 않게 따로 받는다
+  await expireApplications().catch((e) => console.error(`[waitlist] expire applications failed: ${errorCode(e)}`));
   await db.delete(waitlistTokens).where(lte(waitlistTokens.expiresAt, new Date()));
   await settleCampaigns();
 }

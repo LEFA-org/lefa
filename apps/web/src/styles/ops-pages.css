@@ -1,0 +1,170 @@
+/* Ops 본문 화면 — Product(Media Lab · Funnel) · Launch(Waitlist · Launch) · System(Audit log) · Commerce(견적 · 주문 · 공급 · 결제).
+   틀(ops-shell.css)이 정한 면 밝기 층(--ops-floor · sheet · card · sel · tile)을 그대로 쓴다. 그림자 없음. 색은 상태 칩과 "처리할 숫자"에만.
+   옛 화면이 쓰던 lf-* 클래스도 .ops-legacy 안에서만 다시 칠한다 (사용자 화면의 같은 클래스는 그대로) */
+
+/* ── 제목 아래 한 줄 설명 ── */
+.ops-lead { display: flex; flex-direction: column; gap: var(--s-4); margin-top: calc(var(--s-4) * -1); }
+.ops-lead .ops-meta { max-width: 76ch; margin: 0; }
+.ops-legacy > .lf-stack, .ops-legacy > .lf-an, .ops-legacy > .lf-ops-halves { gap: var(--s-16) !important; }
+.ops-legacy .lf-an { display: flex; flex-direction: column; gap: var(--s-16); min-width: 0; }
+
+/* ── 제목 글자: 카드 머리는 한 가지 크기 ── */
+.ops-legacy :is(.lf-an-h3, .lf-h2, .lf-an-h2) { margin: 0; font-size: var(--type-s2-size); line-height: var(--type-s2-line); font-weight: var(--type-s2-weight); }
+.ops-legacy .lf-fun-step .lf-an-h3 { font-size: var(--type-b3-size); line-height: var(--type-b3-line); font-weight: var(--type-b4-weight); }
+.ops-legacy :is(.lf-caption, .lf-an-sub, .lf-muted) { color: var(--color-text-secondary); font-size: var(--type-c1-size); line-height: var(--type-c1-line); }
+.ops-legacy .lf-an-dates { margin: 0; }
+
+/* ── 카드 ── */
+.ops-legacy .lf-panel { padding: var(--s-16); gap: var(--s-12); }
+.ops-legacy .lf-panel.lf-cm-flush { padding: 0; gap: 0; }
+/* 카드 안에 바로 든 표는 가장자리까지 (칸 안쪽 여백이 카드 여백과 겹치지 않게) */
+.ops-legacy .lf-panel:not(.lf-cm-flush) > :is(.lf-table, .ops-tblwrap, .lf-cm-tablewrap) { margin-inline: calc(var(--s-16) * -1); width: calc(100% + var(--s-16) * 2); }
+.ops-panel--flush { padding: 0; gap: 0; overflow: hidden; }
+.ops-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-8); padding: var(--s-12) var(--s-16); }
+.ops-toolbar > * { min-width: 0; }
+.ops-toolbar .ops-grow { flex: 1; }
+.ops-toolbar--note { padding-top: 0; }
+.ops-toolbar--note .ops-meta { margin: 0; }
+.ops-card-note { margin: 0; padding: 0 var(--s-16) var(--s-12); }
+
+/* ── 보기 탭 · 거르기 칩: 한 줄 묶음(트랙) 안에서 고른 것만 카드 면 ── */
+.ops-legacy :is(.lf-mw2d-views, .lf-cm-filterchips) {
+  display: inline-flex; flex-wrap: nowrap; gap: var(--s-4); padding: var(--s-4); max-width: 100%; align-self: flex-start;
+  border-radius: var(--radius-lg); background: var(--ops-sel); overflow-x: auto; scrollbar-width: none;
+}
+.ops-legacy :is(.lf-mw2d-views, .lf-cm-filterchips)::-webkit-scrollbar { display: none; }
+.ops-legacy :is(.lf-mw2d-views a, .lf-cm-fchip) {
+  display: inline-flex; align-items: center; gap: var(--s-4); flex: none; height: 36px; padding: 0 var(--s-12); border: 0; border-radius: var(--radius-md);
+  background: transparent; color: var(--color-text-primary); font-size: var(--type-b3-size); white-space: nowrap; text-decoration: none;
+}
+.ops-legacy :is(.lf-mw2d-views a, .lf-cm-fchip) svg { display: none; }
+.ops-legacy .lf-cm-fchip span { color: var(--color-text-secondary); }
+.ops-legacy :is(.lf-mw2d-views a, .lf-cm-fchip):hover { background: var(--ops-tile); }
+.ops-legacy :is(.lf-mw2d-views a, .lf-cm-fchip)[aria-current='page'] { background: var(--ops-card); font-weight: var(--type-b4-weight); }
+.ops-legacy :is(.lf-mw2d-views a, .lf-cm-fchip):focus-visible { outline: 2px solid var(--color-border-focus, currentColor); outline-offset: -2px; }
+
+/* ── 거르기 줄 ── */
+.ops-legacy .lf-mw2d-filters { gap: var(--s-8); }
+.ops-legacy .lf-ops-search, .ops-legacy .lf-mw2d-filters form { min-width: 0; }
+
+/* ── 숫자 카드 묶음 ── */
+.ops-stats--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ops-stats--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ops-stats--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.ops-stat__n { overflow-wrap: anywhere; }
+.ops-stat__l { color: var(--color-text-primary); }
+.ops-stat__s { overflow-wrap: anywhere; }
+/* 옛 Kpi 모양(퍼널의 단계 · 내보내기)도 카드 안 타일처럼 */
+.ops-legacy .lf-fw2a-kpis { gap: var(--s-8); }
+.ops-legacy .lf-fw2a-kpis .lf-panel, .ops-legacy .lf-fun-step { background: var(--ops-card); }
+.ops-legacy .lf-an-kpi__num { font-size: var(--type-h5-size); line-height: var(--type-h5-line); font-weight: var(--type-h5-weight); }
+.ops-legacy .lf-fun-step { gap: var(--s-8); padding: var(--s-16); }
+.ops-legacy .lf-fun-step__n { background: var(--ops-tile); }
+.ops-legacy .lf-fun-steps { gap: var(--s-12); }
+.ops-legacy .lf-fun-rate { font-size: var(--type-b3-size); }
+.ops-legacy .lf-an-kpi__label { color: var(--color-text-secondary); font-size: var(--type-c1-size); line-height: var(--type-c1-line); }
+
+/* 퍼널의 Media Lab 묶음: 아래 구역도 카드 하나씩 (안의 표 · 숫자는 카드 안 타일) */
+.ops-legacy .lf-fw2a { gap: var(--s-16); }
+.ops-legacy .lf-fw2a > section.lf-stack, .ops-legacy .lf-fw2a-two > section.lf-stack {
+  background: var(--ops-card); border-radius: var(--radius-lg); padding: var(--s-16); gap: var(--s-12) !important; min-width: 0;
+}
+.ops-legacy .lf-fw2a-two { gap: var(--s-16); }
+.ops-legacy .lf-fw2a section .lf-panel.lf-fun-table { background: transparent; padding: 0; border-radius: 0; margin: 0 calc(var(--s-16) * -1); }
+.ops-legacy .lf-fw2a section .lf-fw2a-kpis .lf-panel { background: var(--ops-tile); padding: var(--s-12); border-radius: var(--radius-md); }
+.ops-legacy .lf-fw2a .lf-an-table thead th:first-child, .ops-legacy .lf-fw2a .lf-an-table tbody th { padding-left: var(--s-16); }
+.ops-legacy .lf-fw2a > .lf-fw2a-head { margin-bottom: calc(var(--s-4) * -1); }
+.ops-legacy .lf-fun-step .lf-meter, .ops-legacy .lf-fun-step [role='meter'] { background: var(--ops-tile); }
+
+/* ── 안내 줄: 파랑 · 노랑 대신 타일 면 + 작은 아이콘 ── */
+.ops-legacy :is(.lf-fun-note, .lf-testmode) {
+  display: flex; gap: var(--s-8); align-items: flex-start; margin: 0; padding: var(--s-12) var(--s-16); border: 0; border-radius: var(--radius-lg);
+  background: var(--ops-card); color: var(--color-text-secondary); font-size: var(--type-c1-size); line-height: var(--type-c1-line);
+}
+.ops-legacy :is(.lf-fun-note, .lf-testmode) b { color: var(--color-text-primary); font-weight: var(--type-b4-weight); }
+.ops-legacy :is(.lf-fun-note, .lf-testmode) svg { flex: none; margin-top: 2px; color: var(--color-icon-secondary); }
+.ops-legacy .lf-cm-mismatch { border-radius: var(--radius-lg); }
+
+/* ── 표 ── */
+.ops-tblwrap { overflow-x: auto; }
+.ops-legacy .lf-table, .ops-legacy .lf-an-table { width: 100%; border-collapse: collapse; font-size: var(--type-b3-size); }
+.ops-legacy :is(.lf-table th, .lf-an-table thead th) { padding: var(--s-12) var(--s-16); text-align: left; font-size: var(--type-c1-size); line-height: var(--type-c1-line); font-weight: 400; color: var(--color-text-secondary); white-space: nowrap; background: transparent; }
+.ops-legacy :is(.lf-table td, .lf-an-table td, .lf-an-table tbody th) { padding: var(--s-12) var(--s-16); vertical-align: middle; }
+.ops-legacy .lf-table tbody tr, .ops-legacy .lf-an-table tbody tr { min-height: 52px; }
+.ops-legacy .lf-table tbody tr:hover { background: var(--color-state-hover); }
+.ops-legacy .lf-table :is(.lf-num, th.lf-num, td.lf-num), .ops-legacy .lf-an-table :is(td, thead th:not(:first-child)) { text-align: right; font-variant-numeric: tabular-nums; }
+.ops-legacy .lf-table tr:last-child td { border-bottom: 0; }
+.ops-legacy .lf-table code, .ops-legacy .lf-table .lf-mono { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--type-c1-size); color: var(--color-text-secondary); }
+.ops-legacy .lf-table a:is(.lf-partname, .lf-mw2d-link) { color: var(--color-text-primary); font-weight: var(--type-b4-weight); text-decoration: none; }
+.ops-legacy .lf-table a:is(.lf-partname, .lf-mw2d-link):hover { text-decoration: underline; text-underline-offset: 2px; }
+.ops-legacy .lf-table a:is(.lf-partname, .lf-mw2d-link):focus-visible { outline: 2px solid var(--color-border-focus, currentColor); outline-offset: 2px; border-radius: var(--radius-sm, 4px); }
+.ops-legacy .lf-table :is(div, p).lf-caption { display: block; }
+
+/* 작은 표(카드 안 2 ~ 4칸)는 제목이 없는 카드에 바로 */
+.ops-legacy .ops-mini td { padding-block: var(--s-8); }
+
+/* ── 한 줄 정의(표 대신 쓰는 이름 · 값) ── */
+.ops-legacy .lf-mw2d-dl { gap: var(--s-8) var(--s-16); font-size: var(--type-b3-size); }
+.ops-legacy .lf-mw2d-dl dd { font-variant-numeric: tabular-nums; }
+
+/* ── 막대 (만든 사람 · 유형) ── */
+.ops-legacy .lf-ops-bar { height: 6px; background: var(--ops-tile); }
+.ops-legacy .lf-ops-bar i { background: var(--color-text-primary); }
+
+/* ── 공급자 카드 ── */
+.ops-legacy .lf-cm-supplier { gap: var(--s-12); }
+.ops-legacy .lf-cm-supplier__head { min-height: 44px; align-items: center; border-radius: var(--radius-md); }
+.ops-legacy .lf-cm-supplier__head:focus-visible { outline: 2px solid var(--color-border-focus, currentColor); outline-offset: 4px; }
+.ops-legacy .lf-cm-supplier__head > span:first-child { min-width: 0; }
+.ops-legacy .lf-cm-import { gap: var(--s-12); }
+
+/* ── 결제 숫자 카드 ── */
+.ops-legacy .lf-cm-statcards { gap: var(--s-8); }
+.ops-legacy .lf-cm-stat { background: var(--ops-tile); border-radius: var(--radius-md); padding: var(--s-12); }
+.ops-legacy .lf-cm-stat b { font-size: var(--type-h5-size); line-height: var(--type-h5-line); font-weight: var(--type-h5-weight); }
+.ops-legacy .lf-cm-stat .lf-caption:first-child { color: var(--color-text-primary); font-size: var(--type-b3-size); }
+
+/* ── 상세 화면(견적 · 주문 · 작업): 위 큰 제목은 줄이고 카드로 ── */
+.ops-legacy .lf-cm-crumbs { margin-bottom: 0; }
+.ops-legacy :is(.lf-title, .lf-cm-title, h1.lf-h1) { margin: 0; font-size: var(--type-h5-size); line-height: var(--type-h5-line); font-weight: var(--type-h5-weight); }
+
+/* ── 모바일: 표는 카드 줄로 ── */
+@media (max-width: 1100px) {
+  .ops-stats--5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .ops-stats--3, .ops-stats--4, .ops-stats--5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ops-toolbar { padding: var(--s-12); }
+  .ops-toolbar > :is(.ult-select, .ult-native-select, form, label, .ult-input) { flex: 1 1 100%; }
+  .ops-card-note { padding: 0 var(--s-12) var(--s-12); }
+  .ops-legacy :is(.lf-mw2d-views a, .lf-cm-fchip) { height: 44px; }
+  .ops-legacy .lf-panel { padding: var(--s-12); }
+  .ops-panel--flush { padding: 0; }
+  .ops-legacy .ops-tbl, .ops-legacy .ops-tbl tbody { display: block; width: 100%; }
+  .ops-legacy .ops-tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ops-legacy .ops-tbl tbody { display: flex; flex-direction: column; }
+  .ops-legacy .ops-tbl tr { display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-12) var(--s-16); border-top: var(--border-width-default) solid var(--color-border-subtle); }
+  .ops-legacy .ops-tbl tbody tr:first-child { border-top: 0; }
+  .ops-legacy table.ops-tbl td, .ops-legacy table.ops-tbl th[scope='row'] { display: block; padding: 0; border: 0; min-width: 0; text-align: left !important; white-space: normal; overflow-wrap: anywhere; }
+  .ops-legacy table.ops-tbl td[data-label] { position: relative; padding-left: 104px; min-height: var(--s-24); }
+  .ops-legacy table.ops-tbl td[data-label]::before { content: attr(data-label); position: absolute; left: 0; top: 0; width: 96px; font-size: var(--type-c1-size); line-height: var(--type-b3-line); color: var(--color-text-secondary); }
+  .ops-legacy table.ops-tbl td .ult-button { min-height: 44px; }
+  .ops-legacy .ops-tbl a:is(.lf-partname, .lf-mw2d-link) { display: inline-flex; align-items: center; min-height: 44px; }
+  .ops-legacy .ops-tbl td:empty { display: none; }
+  .ops-legacy .lf-an-table.ops-tbl td:first-child, .ops-legacy .lf-an-table.ops-tbl th[scope='row'] { font-weight: var(--type-b4-weight); }
+  .ops-legacy .ops-tbl .lf-fun-was { display: inline; margin-left: var(--s-4); }
+  .ops-legacy .lf-cm-supplier__head { flex-wrap: wrap; }
+  .ops-legacy .lf-cm-supplier__head > span:last-child { justify-content: flex-start; }
+}
+
+/* 막대 · 미터: 색 대신 글자색 (색은 상태 칩과 처리할 숫자에만) */
+.ops-legacy .lf-an-meter { background: var(--ops-tile); }
+.ops-legacy .lf-an-meter i { background: var(--color-text-primary); }
+.ops-launch__count { padding-top: var(--s-4); }
+.ops-legacy .lf-mw2d-dl { grid-template-columns: minmax(0, 1fr) auto; }
+.ops-legacy .lf-mw2d-dl dd { text-align: right; margin-bottom: 0; }
+@media (max-width: 767px) {
+  .ops-legacy .lf-mw2d-dl { grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-8) var(--s-12); }
+  .ops-legacy .lf-mw2d-dl dd { text-align: right; margin-bottom: 0; }
+  .ops-legacy table.ops-tbl td[data-label] a:is(.lf-partname, .lf-mw2d-link) { margin-block: -12px; }
+}

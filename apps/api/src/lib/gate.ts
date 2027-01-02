@@ -17,10 +17,10 @@ import { requestToken } from './tokens';
 export type RouteClass = 'P' | 'S' | 'O' | 'M';
 
 // project · profile · short-link는 P지만 참여자가 아니면 loader가 승인 스냅샷만 쓴다
-const PUBLIC_LOADERS = new Set(['root', 'home', 'login', 'reset', 'reset-token', 'verify-email', 'waitlist', 'waitlist-cancel', 'waitlist-confirm', 'project', 'profile', 'short-link']);
+const PUBLIC_LOADERS = new Set(['root', 'home', 'login', 'reset', 'reset-token', 'verify-email', 'waitlist', 'waitlist-cancel', 'waitlist-confirm', 'cbt-apply', 'cbt-apply-status', 'project', 'profile', 'short-link']);
 const ACCOUNT_LOADERS = new Set(['access', 'settings']);
-const PUBLIC_MODULES = new Set(['auth', 'waitlist']);
-const OPS_MODULES = new Set(['cbt', 'publication-review', 'ops-waitlist']);
+const PUBLIC_MODULES = new Set(['auth', 'waitlist', 'cbt-apply']);
+const OPS_MODULES = new Set(['cbt', 'publication-review', 'ops-waitlist', 'ops-cbt-apply']);
 // publication.cancel · narrow · withdraw: 참여 권한이 회수돼도 내가 공개를 맡긴 것은 거둘 수 있어야 한다 (남의 것은 액션이 없는 것과 같게 답한다)
 const ACCOUNT_ACTIONS = new Set([...['deleteMyAccount', 'requestDataExport', 'changePassword', 'logoutOthers', 'revokeToken', 'resendVerification'].map((f) => `settings.${f}`), 'publication.cancel', 'publication.narrow', 'publication.withdraw']);
 // 그 밖의 라우트. HEAD는 GET으로 본다. /og/** · /api/public/files/**는 핸들러가 승인 여부를 본다

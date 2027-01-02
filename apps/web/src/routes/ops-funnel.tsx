@@ -8,6 +8,7 @@ import { title } from '@/lib/meta';
 import { useRouter } from '@/lib/navigation';
 import { SegmentedControl } from '@/ui';
 import type { load } from '@api/loaders/ops-funnel';
+import '@/styles/ops-pages.css';
 
 export const clientLoader = apiClientLoader<typeof load>('ops-funnel');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -40,17 +41,17 @@ export default function OpsFunnel() {
   return (
     <div className="lf-an" aria-busy={loading || undefined}>
       <header className="lf-an-head">
-        <div className="lf-stack" style={{ gap: 4 }}>
-          <h2 className="lf-an-h2">{t('Funnel')}</h2>
-          <p className="lf-an-sub">{t('Landing, sign-up, first work and shares for the whole site. Staff only — creators never see these numbers.')}</p>
+        <div className="ops-lead">
+          <h2 className="ops-sr">{t('Funnel')}</h2>
+          <p className="ops-meta">{t('Landing, sign-up, first work and shares for the whole site. Staff only — creators never see these numbers.')}</p>
+          <p className="ops-meta lf-an-dates">
+            {day(t, p.from)} – {day(t, p.to, true)} · {t('compared with {from} – {to}', { from: day(t, p.prevFrom), to: day(t, p.prevTo) })} <DaysHelp />
+          </p>
         </div>
         <div className="lf-an-controls">
           <SegmentedControl aria-label={t('Period')} value={String(p.days)} onValueChange={setDays} options={[7, 30, 90].map((n) => ({ value: String(n), label: t('{n} days', { n }) }))} />
         </div>
       </header>
-      <p className="lf-caption lf-an-dates">
-        {day(t, p.from)} – {day(t, p.to, true)} · {t('compared with {from} – {to}', { from: day(t, p.prevFrom), to: day(t, p.prevTo) })} <DaysHelp />
-      </p>
       <p className="lf-fun-note" role="note">
         <Info size={16} aria-hidden />
         <span><b>{t('Counts per day, not a path of one person.')}</b> {t('A landing view has only an anonymous key that changes every day and no link to an account, so each step is counted on its own in this period. A step can be bigger than the one before it.')}</span>
@@ -96,22 +97,26 @@ function Sources({ d }: { d: Data }) {
   const was = (n: number | string) => <span className="lf-caption lf-fun-was">{t('was {pct}', { pct: n })}</span>;
   const pct = (n: number | null) => (n === null ? '—' : `${t.num(n)}%`);
   return (
-    <section className="lf-stack" style={{ gap: 8 }} aria-labelledby="lf-fun-src">
-      <h3 id="lf-fun-src" className="lf-an-h3">{t('By source')}</h3>
-      <p className="lf-caption">{t('Only landing views and sign-ups carry a source. Google sign-ups and sign-ups without a tagged link count as Direct. Sites with fewer than 5 of both are grouped.')}</p>
+    <section className="ops-panel ops-panel--flush" aria-labelledby="lf-fun-src">
+      <div className="ops-toolbar">
+        <div className="lf-stack" style={{ gap: 4 }}>
+          <h3 id="lf-fun-src" className="lf-an-h3">{t('By source')}</h3>
+          <p className="ops-meta">{t('Only landing views and sign-ups carry a source. Google sign-ups and sign-ups without a tagged link count as Direct. Sites with fewer than 5 of both are grouped.')}</p>
+        </div>
+      </div>
       {shown.length ? (
-        <div className="lf-panel lf-an-tablewrap lf-fun-table"><table className="lf-an-table" aria-labelledby="lf-fun-src">
+        <div className="ops-tblwrap"><table className="lf-an-table ops-tbl" aria-labelledby="lf-fun-src">
           <thead><tr><th scope="col">{t.ctx('Source', 'funnel')}</th><th scope="col">{t('Landing views')}</th><th scope="col">{t('Sign-ups')}</th><th scope="col">{t('Sign-ups per landing view')}</th></tr></thead>
           <tbody>{shown.map(([k, x, other]) => (
             <tr key={k}>
               <th scope="row">{name(x, other)}</th>
-              <td>{t.num(x.landing.n)}{was(t.num(x.landing.prev))}</td>
-              <td>{t.num(x.signups.n)}{was(t.num(x.signups.prev))}</td>
-              <td>{pct(x.rate.n)}{was(pct(x.rate.prev))}</td>
+              <td data-label={t('Landing views')}>{t.num(x.landing.n)}{was(t.num(x.landing.prev))}</td>
+              <td data-label={t('Sign-ups')}>{t.num(x.signups.n)}{was(t.num(x.signups.prev))}</td>
+              <td data-label={t('Sign-ups per landing view')}>{pct(x.rate.n)}{was(pct(x.rate.prev))}</td>
             </tr>
           ))}</tbody>
         </table></div>
-      ) : <p className="lf-caption">{t('No landing views or sign-ups in these two periods.')}</p>}
+      ) : <p className="ops-meta ops-card-note">{t('No landing views or sign-ups in these two periods.')}</p>}
     </section>
   );
 }

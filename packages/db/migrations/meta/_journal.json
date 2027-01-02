@@ -568,6 +568,13 @@
       "when": 1798854938647,
       "tag": "0080_cbt_obt",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798875902651,
+      "tag": "0081_cbt_applications",
+      "breakpoints": true
     }
   ]
 }

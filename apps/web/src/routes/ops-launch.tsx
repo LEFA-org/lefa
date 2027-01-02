@@ -9,6 +9,7 @@ import { title } from '@/lib/meta';
 import { useSiteHost } from '@/lib/root';
 import { Alert, Button, Checkbox, Dialog, Tag, useToast } from '@/ui';
 import type { load } from '@api/loaders/ops-waitlist';
+import '@/styles/ops-pages.css';
 
 export const clientLoader = apiClientLoader<typeof load>('ops-waitlist');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -51,7 +52,7 @@ export default function OpsLaunch() {
           <div className="lf-ops-phase">{PHASES.map((p, i) => (
             <Fragment key={p}>{i > 0 && <ChevronRight size={14} aria-hidden />}<Tag color={d.phase === p ? 'warning' : 'neutral'} dot={d.phase === p}>{d.phase === p ? `${p} · now` : p}</Tag></Fragment>
           ))}</div>
-          <p className="lf-muted" style={{ fontSize: 14 }}>Set by deployment (SERVICE_PHASE). This page only shows it. Changing the phase never sends email.</p>
+          <p className="ops-meta">Set by deployment (SERVICE_PHASE). This page only shows it. Changing the phase never sends email.</p>
           {d.phase === 'CLOSED'
             ? <Alert tone="danger" title="The server can’t read the phase">New sign-ups and the waitlist are closed. Check SERVICE_PHASE, APP_URL and BETA_URL.</Alert>
             : d.phase === 'CBT' && <Alert tone="info" title="Missing or invalid value closes new access">Staff see an error here if the server can’t read the phase.</Alert>}
@@ -59,7 +60,7 @@ export default function OpsLaunch() {
         <section className="lf-panel lf-stack" style={{ gap: 12 }} aria-labelledby="ops-phases">
           <h2 id="ops-phases" className="lf-h2">Phase history</h2>
           {d.history.length ? (
-            <table className="lf-table lf-opsc" aria-labelledby="ops-phases">
+            <table className="lf-table ops-tbl" aria-labelledby="ops-phases">
               <thead><tr><th>Change</th><th>By</th><th>When</th><th>Result</th></tr></thead>
               <tbody>{d.history.map((h) => (
                 <tr key={h.id}>
@@ -76,7 +77,7 @@ export default function OpsLaunch() {
         <ul className="lf-ops-checks">{checks.map((c, i) => (
           <li key={c}><Checkbox label={c} checked={done[i]} onChange={(e) => setDone(done.map((x, j) => (j === i ? e.target.checked : x)))} /></li>
         ))}</ul>
-        <p className="lf-muted" style={{ fontSize: 14, borderTop: '1px solid var(--color-border-subtle)', paddingTop: 12 }}>{active.toLocaleString('en-US')} active sign-ups now. Cancelled ones are removed again right before sending.</p>
+        <p className="ops-meta ops-launch__count">{active.toLocaleString('en-US')} active sign-ups now. Cancelled ones are removed again right before sending.</p>
         {status === 'sending' || status === 'paused' ? (
           <>
             <Alert tone={status === 'paused' ? 'warning' : 'info'} title={status === 'paused' ? 'Sending is paused' : 'Sending now'}><Link className="lf-link" href="/ops/waitlist?view=sending">See sending status</Link></Alert>

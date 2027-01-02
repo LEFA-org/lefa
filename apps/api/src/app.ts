@@ -5,6 +5,7 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createHash } from 'node:crypto';
 import { commerceOn } from './lib/commerce/flag';
+import { cbtApplyOn } from './lib/cbt-config';
 import { creatorSpaceOn, story3dOn } from './lib/creator-space';
 import { mediaLabOn, mediaV2On } from './lib/media-v2';
 import { photoModeOn } from './lib/photo-mode';
@@ -104,6 +105,9 @@ const ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   cbt: () => import('./actions/cbt'),
   waitlist: () => import('./actions/waitlist'),
   'ops-waitlist': () => import('./actions/ops-waitlist'),
+  // CBT 참여 신청: CBT_APPLY_ENABLED=1이 아니면 새 신청(apply)만 없다 (처리방침을 고치기 전에는 닫아 둔다). 이미 낸 신청의 상태 링크 · 철회는 꺼져 있어도 된다
+  'cbt-apply': () => import('./actions/cbt-apply').then(({ apply, ...rest }) => (cbtApplyOn() ? { apply, ...rest } : rest)),
+  'ops-cbt-apply': () => import('./actions/ops-cbt-apply'), // Ops › CBT 신청 승인 · 거절 (staff)
   publication: () => import('./actions/publication'),
   'publication-review': () => import('./actions/publication-review'),
 };

@@ -31,6 +31,8 @@ const run = { ...env, DATABASE_URL: E2E_DB, STORAGE_DIR: env.E2E_STORAGE_DIR ?? 
   LITOR_UI_ENABLED: env.E2E_LITOR_UI === '0' ? '' : '1',
   // Media Lab v2(프로젝트 · MEDIA_LAB_V2)는 기본으로 숨기지만 E2E는 켜고 돈다 (65). 꺼진 모습은 E2E_MEDIA_V2=0으로 65 시나리오만 돌려 본다
   MEDIA_LAB_V2: env.E2E_MEDIA_V2 === '0' ? '' : '1',
+  // CBT 참여 신청(CBT_APPLY_ENABLED)은 운영 기본이 꺼짐(처리방침을 고친 뒤에 켠다)이지만 E2E는 켜고 돈다 (363). 꺼진 모습(새 신청 화면 · 액션만 404)은 E2E_CBT_APPLY=0으로 363 시나리오만 돌려 본다
+  CBT_APPLY_ENABLED: env.E2E_CBT_APPLY === '0' ? '' : '1',
   // 창작자 공간(CREATOR_SPACE_ENABLED)은 기본으로 꺼 두지만 E2E는 켜고 돈다. 꺼진 모습은 E2E_CREATOR_SPACE=0
   CREATOR_SPACE_ENABLED: env.E2E_CREATOR_SPACE === '0' ? '' : '1',
   // 선택형 3D 스토리(STORY_3D_ENABLED)도 E2E는 켜고 돈다. 꺼진 모습은 E2E_STORY_3D=0

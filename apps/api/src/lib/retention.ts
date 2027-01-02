@@ -37,4 +37,8 @@ export async function sweepRetention(now = Date.now()): Promise<void> {
   await db.execute(sql`delete from cbt_access where
     (select to_phase from service_phase_log order by id desc limit 1) <> 'CBT'
     and (select observed_at from service_phase_log where from_phase = 'CBT' and to_phase <> 'CBT' order by id desc limit 1) < ${before(RETENTION.cbtAfterEndDays)}::timestamptz`);
+  // 참여 신청(0081)도 같은 때에: CBT가 끝나고 기간이 지났으면 신청 기록을 모두 지운다 (그 전의 기한 만료는 sweepWaitlist가 한다)
+  await db.execute(sql`delete from cbt_applications where
+    (select to_phase from service_phase_log order by id desc limit 1) <> 'CBT'
+    and (select observed_at from service_phase_log where from_phase = 'CBT' and to_phase <> 'CBT' order by id desc limit 1) < ${before(RETENTION.cbtAfterEndDays)}::timestamptz`);
 }

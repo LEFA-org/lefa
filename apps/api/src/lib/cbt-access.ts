@@ -17,7 +17,8 @@ const active = eq(cbtAccess.status, 'active');
 /** 아직 계정에 잇지 않은 이메일 초대 */
 const waiting = (key: string) => and(active, isNull(cbtAccess.userId), eq(cbtAccess.emailKey, key));
 
-const linked = async (userId: string) => (await db.select({ id: cbtAccess.id }).from(cbtAccess).where(and(active, eq(cbtAccess.userId, userId))).limit(1)).length > 0;
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+const linked = async (userId: string, q: Pick<Tx, 'select'> = db) => (await q.select({ id: cbtAccess.id }).from(cbtAccess).where(and(active, eq(cbtAccess.userId, userId))).limit(1)).length > 0;
 
 /** 메일 주소를 확인한 계정에 같은 주소의 초대를 잇는다. 그 사이 다른 활성 권한이 생겼으면(유니크 충돌) 그대로 둔다 */
 async function claim(userId: string): Promise<void> {
@@ -68,29 +69,35 @@ export async function joinedAfterOpening(userId: string): Promise<boolean> {
 
 // ── 운영 (Ops › Access). 권한 확인은 부르는 쪽(requireStaff). 감사 로그에는 메일을 남기지 않는다
 export type AccessResult = { ok: true } | { error: string };
-const ALREADY = { error: 'That account already has access.' };
+export const ACCESS_ALREADY_ERROR = 'That account already has access.';
+const ALREADY = { error: ACCESS_ALREADY_ERROR };
 const NOT_FOUND = { error: 'That access record wasn’t found.' };
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
-const userByEmail = async (key: string) => (await db.select({ id: users.id }).from(users).where(sql`lower(btrim(${users.email})) = ${key}`).limit(1))[0];
+const userByEmail = async (key: string, q: Pick<Tx, 'select'> = db) => (await q.select({ id: users.id }).from(users).where(sql`lower(btrim(${users.email})) = ${key}`).limit(1))[0];
 
-export async function grantAccess(staffId: string, input: { userId?: unknown; email?: unknown }): Promise<AccessResult> {
+/** tx를 주면 그 트랜잭션 안에서 한다 (부르는 쪽이 커밋하기 전에는 초대도 감사 로그도 남지 않는다). 유니크 충돌은 savepoint로 감싸 트랜잭션이 중단되지 않게 한다 */
+export async function grantAccess(staffId: string, input: { userId?: unknown; email?: unknown }, tx?: Tx): Promise<AccessResult> {
+  const q: Tx | typeof db = tx ?? db;
   const userId = typeof input.userId === 'string' && isUuid(input.userId) ? input.userId : null;
   const key = !userId && typeof input.email === 'string' ? emailKey(input.email) : '';
   if (!userId && !(key.length <= 254 && /^\S+@\S+\.\S+$/.test(key))) return { error: 'Enter an account or a valid email address.' };
-  const [account] = userId ? await db.select({ id: users.id, email: users.email }).from(users).where(eq(users.id, userId)) : [];
+  const [account] = userId ? await q.select({ id: users.id, email: users.email }).from(users).where(eq(users.id, userId)) : [];
   if (userId && !account) return NOT_FOUND;
-  const holder = userId ?? (await userByEmail(key))?.id;
-  if (holder && await linked(holder)) return ALREADY;
-  try {
+  const holder = userId ?? (await userByEmail(key, q))?.id;
+  if (holder && await linked(holder, q)) return ALREADY;
+  const write = async (w: Tx | typeof db) => {
     // 계정으로 줄 때 그 메일의 초대가 기다리고 있으면 새 줄을 만들지 않고 그 줄을 잇는다
-    const [taken] = account ? await db.update(cbtAccess).set({ userId: account.id, claimedAt: new Date() }).where(waiting(emailKey(account.email))).returning({ id: cbtAccess.id }) : [];
-    const [row] = taken ? [taken] : await db.insert(cbtAccess).values({ userId, emailKey: key || null, grantedBy: staffId }).returning({ id: cbtAccess.id });
-    await audit(staffId, 'cbt_access.grant', 'cbt_access', row!.id, { by: userId ? 'user' : 'email' });
+    const [taken] = account ? await w.update(cbtAccess).set({ userId: account.id, claimedAt: new Date() }).where(waiting(emailKey(account.email))).returning({ id: cbtAccess.id }) : [];
+    const [row] = taken ? [taken] : await w.insert(cbtAccess).values({ userId, emailKey: key || null, grantedBy: staffId }).returning({ id: cbtAccess.id });
+    await audit(staffId, 'cbt_access.grant', 'cbt_access', row!.id, { by: userId ? 'user' : 'email' }, w);
+  };
+  try {
+    await (tx ? tx.transaction(write) : write(db));
   } catch (e) {
     if (duplicate(e)) return ALREADY;
     throw e;
   }
-  if (!userId && holder) await hasAccess(holder); // 이미 확인된 계정이면 바로 이어 목록에 보이게
+  if (!userId && holder && !tx) await hasAccess(holder); // 이미 확인된 계정이면 바로 이어 목록에 보이게 (tx 안에서는 아직 커밋 전이라 부르는 쪽이 커밋 뒤에)
   return { ok: true };
 }
 
