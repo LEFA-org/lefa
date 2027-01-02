@@ -29,6 +29,7 @@ Node 방식(`pnpm dev`, 테스트, E2E, 지금 운영)은 그대로 돌고, Work
 - Workers: 요청마다 새 클라이언트(`max: 5`), 주소는 `env.HYPERDRIVE.connectionString`, 요청이 응답 뒤 일(`runInBackground`)까지 끝나면 닫아요. 호출하는 코드는 그대로 `db`를 써요.
 - Hyperdrive 설정은 **쿼리 캐시를 꺼서** 만들어요(`wrangler hyperdrive create … --caching-disabled`). 쓰고 바로 읽는 화면이 오래된 답을 보면 안 돼요.
 - `fetch_types`는 기본(켬)으로 뒀어요. 끄면 `text[]` · `uuid[]` 열이 raw SQL에서 문자열로 와요. 요청마다 한 번 더 왕복하는 비용은 지연을 재 보고 정해요.
+- **배치:** `wrangler.jsonc`의 `placement.region`으로 API Worker를 DB 옆(`aws:ap-northeast-2`)에서 돌려요. 접속자에 가까운 거점에서 돌면 DB 왕복마다 태평양을 건널 수 있어요. 웹 Worker는 접속 거점에서 그대로 돌아요.
 
 ## 작업 깨우기 (`@lefa/pipeline/enqueue`)
 `enqueue`는 항상 `jobs`에 행을 넣어요(원본). 깨우기는 트랜잭션이 **커밋된 뒤**에 보내요(롤백이면 안 보내요, savepoint 롤백은 그 몫만 버려요). 깨우는 방법은 주입해요: Node 기본은 `pg_notify('lefa_jobs')`, Workers는 `queueWaker(env.JOBS_QUEUE, runInBackground)`. 깨우기를 놓쳐도 일은 표에 있어요. `test/job-wake.int.test.ts`가 넣은 작업 수 == 보낸 깨우기 수와 롤백을 확인해요.
