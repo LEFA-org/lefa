@@ -23,6 +23,8 @@ import './styles/media-w1d.css'; // Media Lab v2 상태 · 움직임 줄이기 (
 import './styles/media-w2a.css'; // Ops › Funnel · Media Lab (W2-1)
 import './styles/touch.css'; // 휴대폰에서 누르는 곳 44px (맨 끝: 앞 파일의 크기보다 이긴다)
 import './styles/studio-overflow.css'; // Studio 글 넘침 정리 (touch.css 뒤: 같은 무게일 때 이긴다)
+import { preloadModule } from 'react-dom';
+import localeChunks from 'virtual:locale-chunks';
 import { Providers } from '@/components/Providers';
 import { FeedbackProvider } from '@/components/feedback/Feedback';
 import { setNav } from '@/lib/api';
@@ -54,6 +56,9 @@ export function Layout({ children }: { children: ReactNode }) {
   const data = useRouteLoaderData('root') as RootData | undefined;
   // 테마는 첫 HTML에만 그린다. 그 뒤로는 ThemeControls가 문서에 직접 쓴다 ('system'이면 THEME_SCRIPT가 기기 설정으로 고친다)
   const [pref] = useState(data?.theme ?? 'system');
+  // 화면 언어의 번역 파일을 첫 HTML에서 미리 받게 한다 (주소는 서버에만 있다)
+  const chunk = localeChunks[data?.lang ?? 'en'];
+  if (chunk) preloadModule(chunk, { as: 'script' });
   return (
     <html lang={data?.lang ?? 'en'} data-theme={pref === 'light' ? 'light' : 'dark'} data-theme-pref={pref} suppressHydrationWarning>
       <head>
