@@ -1,5 +1,5 @@
 import Link from '@/components/Link';
-import { useActionState, useEffect, useState, useTransition } from 'react';
+import { useActionState, useEffect, useState, useTransition, type KeyboardEvent } from 'react';
 import { Alert, Button, Checkbox, Field, Input, useToast } from 'ultima-ds';
 import { appealSuspension, login, requestReset, resetPassword, signup, type FormState } from '@/actions/auth';
 import { AppealDialog } from '@/components/Moderation';
@@ -24,6 +24,13 @@ function Suspended({ s, email, password }: { s: NonNullable<NonNullable<FormStat
   );
 }
 
+/** 메일 칸의 Enter: 비밀번호가 비어 있으면 보내지 않고 비밀번호 칸으로 간다 (자동 채움으로 차 있으면 그대로 로그인) */
+function toPassword(e: KeyboardEvent<HTMLInputElement>) {
+  if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+  const password = e.currentTarget.form?.elements.namedItem('password') as HTMLInputElement | null;
+  if (password && !password.value) { e.preventDefault(); password.focus(); }
+}
+
 /** invite: CBT · 닫힘의 로그인(AC01) — Google이 먼저, 가입 대신 "초대받았는데 계정이 없어요" */
 export function LoginForm({ next, email, invite }: { next: string; email?: string; invite?: boolean }) {
   const [state, action, pending] = useActionState(login, undefined);
@@ -34,7 +41,7 @@ export function LoginForm({ next, email, invite }: { next: string; email?: strin
       {errorBox(state, t)}
       <input type="hidden" name="next" value={next} />
       {invite && <><GoogleButton next={next} /><Or /></>}
-      <Field label={t('Email')}><Input name="email" type="email" autoComplete="email" defaultValue={state?.fields?.email ?? email} placeholder={invite ? 'name@example.com' : undefined} required size="lg" /></Field>
+      <Field label={t('Email')}><Input name="email" type="email" autoComplete="email" defaultValue={state?.fields?.email ?? email} placeholder={invite ? 'name@example.com' : undefined} required size="lg" enterKeyHint="next" onKeyDown={toPassword} /></Field>
       <Field label={t('Password')}><Input name="password" type="password" autoComplete="current-password" placeholder={invite ? t('Enter your password') : undefined} required size="lg" onChange={(e) => setPw(e.target.value)} /></Field>
       {!invite && <div className="lf-row" style={{ justifyContent: 'flex-end' }}><Link href="/reset" className="lf-caption lf-link">{t('Forgot password?')}</Link></div>}
       <Button type="submit" variant="primary" size="lg" fullWidth loading={pending}>{t('Log in')}</Button>
