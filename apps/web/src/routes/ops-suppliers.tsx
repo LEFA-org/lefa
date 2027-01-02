@@ -9,6 +9,7 @@ import { title } from '@/lib/meta';
 import { Alert, Button, Dialog, Dropzone, EmptyState, Field, FileChip, Input, Tag, Textarea, useToast } from '@/ui';
 import { timeAgo } from '@api/lib/view';
 import type { load } from '@api/loaders/ops-suppliers';
+import '@/styles/ops-pages.css';
 
 export const clientLoader = apiClientLoader<typeof load>('ops-suppliers');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -23,7 +24,7 @@ export default function OpsSuppliers() {
   return (
     <div className="lf-stack" style={{ gap: 16 }}>
       <div className="lf-row lf-row--between" style={{ gap: 16, alignItems: 'flex-start' }}>
-        <p className="lf-caption lf-cm-intro" style={{ maxWidth: 720 }}>Only confirmed offers that are still valid are used for quotes. Import a supplier’s stock as CSV: <code className="lf-code">sku, part, color, condition, qty, cost_krw, lead_days, valid_hours</code> — LDraw part numbers and colour codes.</p>
+        <p className="ops-meta lf-cm-intro" style={{ maxWidth: 720 }}>Only confirmed offers that are still valid are used for quotes. Import a supplier’s stock as CSV: <code className="lf-code">sku, part, color, condition, qty, cost_krw, lead_days, valid_hours</code> — LDraw part numbers and colour codes.</p>
         <Button variant="secondary" leadingIcon={<Plus size={16} />} onClick={() => setAdding(true)}>Add supplier</Button>
       </div>
       {list.length ? list.map((row) => <Supplier key={row.s.id} row={row} open={open === row.s.id} onToggle={() => setOpen(open === row.s.id ? null : row.s.id)} />)

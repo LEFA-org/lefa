@@ -170,8 +170,11 @@ export default {
     await audit(ops, 'ops-launch');
     // 휴대폰에서는 탭 대신 고르기
     await ops.setViewportSize({ width: 390, height: 844 });
-    expect(await visible(ops, '.lf-ops-tabs') === 0, 'ops tabs are still shown on a phone');
-    await ops.getByRole('combobox', { name: 'Ops section' }).selectOption('/ops/access');
+    expect(await visible(ops, '.ops-nav') === 0, 'the ops sidebar is still shown on a phone');
+    await ops.getByRole('button', { name: 'Open menu' }).click();
+    await ops.getByRole('dialog', { name: 'Ops menu' }).getByRole('link', { name: 'Testers' }).click();
+    await ops.waitForURL(/\/ops\/testers/);
+    await ops.goto(`${beta}/ops/access`);
     await heading(ops, 'History');
 
     expect(errors.length === 0, `page errors: ${errors.join(' | ')}`);

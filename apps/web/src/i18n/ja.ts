@@ -289,6 +289,7 @@ import { uiPoster } from './ja/ui-poster'; Object.assign(ja, uiPoster); // 전�
 import { cbtAccess } from './ja/cbt-access'; Object.assign(ja, cbtAccess); // CBT アクセス (CBT · OBT)
 import { launch } from './ja/launch'; Object.assign(ja, launch); // ランディング (CBT · OBT)
 import { waitlist } from './ja/waitlist'; Object.assign(ja, waitlist); // 事前登録 (CBT · OBT)
+import { cbtApply } from './ja/cbt-apply'; Object.assign(ja, cbtApply); // CBT参加の申し込み
 import { publication } from './ja/publication'; Object.assign(ja, publication); // 公開の承認 (CBT · OBT)
 import { creatorV11 } from './ja/creator-v11'; Object.assign(ja, creatorV11); // 홍보 목적 · 설계 참고용 안내
 import { privacy } from './ja/privacy'; Object.assign(ja, privacy); // 개인정보 처리방침 · 만 14세 확인

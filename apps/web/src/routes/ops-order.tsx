@@ -12,6 +12,7 @@ import { Alert, Field, Input, NativeSelect, Tag } from '@/ui';
 import { krw } from '@api/lib/commerce/pricing';
 import { plural } from '@api/lib/view';
 import type { load } from '@api/loaders/ops-order';
+import '@/styles/ops-pages.css';
 
 export const clientLoader = apiClientLoader<typeof load>('ops-order');
 export { HydrateFallback } from '@/components/PageLoading';

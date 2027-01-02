@@ -3,6 +3,7 @@
 import { Globe, SunMoon } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { DropdownMenu, IconButton } from 'ultima-ds';
+import { useApplyOpen } from '@/components/cbt-apply/useApplyOpen';
 import { LanguageMenuItems } from '@/components/LanguageControls';
 import Link from '@/components/Link';
 import { Logo } from '@/components/Logo';
@@ -36,6 +37,7 @@ export function LaunchHome({ launch }: { launch: Launch }) {
   const [playing, setPlaying] = useState(true);
   const [assets, setAssets] = useState<Assets | null>(null);
   const [view, setView] = useState<WaitlistView>('loading');
+  const applyOpen = useApplyOpen(); // CBT 참여 신청으로 들어가는 길 (신청이 닫혀 있으면 보이지 않는다)
 
   useEffect(() => startLanding(root.current!, controls, setAssets), []);
 
@@ -65,7 +67,9 @@ export function LaunchHome({ launch }: { launch: Launch }) {
           <span className="lc-beta">{t('Closed beta in progress')}</span>
           <h1>{t('See your LEGO\nfrom every side,\nthen film it')}</h1>
           <p>{t('Lefa is a place to show your LEGO creations. You can post works you designed as 3D files and works you built with real bricks.')}</p>
-          <div className="lc-row"><a className="ult-button lc-pill" data-variant="primary" data-size="lg" href="#signup" onClick={toSignup}><span className="ult-button__label">{t('Get the open beta notice')}</span></a></div>
+          <div className="lc-row"><a className="ult-button lc-pill" data-variant="primary" data-size="lg" href="#signup" onClick={toSignup}><span className="ult-button__label">{t('Get the open beta notice')}</span></a>
+            {applyOpen && <Link className="ult-button lc-pill" data-variant="secondary" data-size="lg" href="/apply?entry=home"><span className="ult-button__label">{t('Apply for the closed beta')}</span></Link>}
+          </div>
         </div></section>
 
         <section className="lc-layer" data-lc="layer" data-off=""><div className="lc-copy">
@@ -149,6 +153,9 @@ export function LaunchHome({ launch }: { launch: Launch }) {
               </div>
             )}
             <WaitlistForm entry="home" onViewChange={setView} />
+            {applyOpen && (
+              <p className="lc-apply">{t('Want to try it before then?')} <Link href="/apply?entry=home" className="lc-tlink">{t('Apply for the closed beta')}</Link></p>
+            )}
           </div>
 
           {launch.featured.length > 0 && (

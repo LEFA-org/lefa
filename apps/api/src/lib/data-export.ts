@@ -169,6 +169,9 @@ export async function buildExport(exportId: string): Promise<void> {
     const publicationRecords = (await q(sql`select target_kind, target_id, status, selection, snapshot, consent, to_jsonb(media_ids) as media_ids, submitted_at, reviewed_at, reject_reason, withdrawn_at, external_action_at, external_done_at
       from publications where owner_id = ${uid} order by submitted_at`)).map(({ media_ids, ...p }) => ({ ...p, files: filesFor(media_ids) }));
     const cbtAccessRecords = await q(sql`select status, email_key, granted_at, claimed_at, revoked_at from cbt_access where user_id = ${uid} or email_key = ${u.email.trim().toLowerCase()} order by granted_at`);
+    // CBT 참여 신청 (0081): 이 메일로 낸 신청 — 내가 적은 것과 처리 결과(승인 · 거절)만. 운영자 · 거절 사유 · 유입 정보는 뺀다
+    const cbtApplicationRecords = await q(sql`select status, creator_type, note, locale, consent_version, consented_at, created_at, decided_at from cbt_applications
+      where email_hash = encode(sha256(convert_to(${u.email.trim().toLowerCase()}, 'UTF8')), 'hex') order by created_at`);
     const data = {
       exportedAt: new Date().toISOString(),
       account: { email: u.email, createdAt: u.createdAt, emailConfirmed: !!u.emailVerifiedAt, googleConnected: !!u.googleSub, notificationPrefs: u.notificationPrefs },
@@ -201,7 +204,7 @@ export async function buildExport(exportId: string): Promise<void> {
       photoActivity: await q(sql`select kind, day, detail, client from analytics_events where owner_id = ${uid} and kind in (${sql.join(PHOTO_EVENT_KINDS.map((k) => sql`${k}`), sql`, `)}) order by id`),
       // 영상 엔딩의 짧은 주소 (ML-106): slug · 작품 · 만든 때 (누른 기록은 없다 — 남기지 않는다)
       shortLinks: await q(sql`select sl.slug, sl.target_kind, sl.target_id, sl.work_id, w.title as work_title, sl.created_at from short_links sl left join projects w on w.id = sl.work_id where sl.owner_id = ${uid} order by sl.created_at`),
-      portfolio: portfolio ?? null, series: seriesList, exhibitions: exhibitionList, workStories, projectDrafts, journalEntries, publications: publicationRecords, cbtAccess: cbtAccessRecords,
+      portfolio: portfolio ?? null, series: seriesList, exhibitions: exhibitionList, workStories, projectDrafts, journalEntries, publications: publicationRecords, cbtAccess: cbtAccessRecords, cbtApplications: cbtApplicationRecords,
     };
 
     const key = `exports/${uid}/${exportId}.zip`;

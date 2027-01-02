@@ -137,3 +137,5 @@ body:has(.lc-root) { padding-bottom: 0; }
   .lc-shead p { font-size: 15px; line-height: 23px; }
   .lc-signup .lf-wlform, .lc-signup .lf-wlstate, .lc-signup .lf-wl__loading { padding: 20px 16px; }
 }
+/* 클로즈 베타 신청으로 들어가는 길 (알림 신청과는 따로) */
+.lc-apply { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; margin: 16px 0 0; font-size: 14px; color: var(--color-text-secondary); text-align: center; }

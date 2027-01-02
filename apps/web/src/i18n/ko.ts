@@ -288,6 +288,7 @@ import { uiPoster } from './ko/ui-poster'; Object.assign(ko, uiPoster); // 전�
 import { cbtAccess } from './ko/cbt-access'; Object.assign(ko, cbtAccess); // CBT 접근 (CBT · OBT)
 import { launch } from './ko/launch'; Object.assign(ko, launch); // 랜딩 (CBT · OBT)
 import { waitlist } from './ko/waitlist'; Object.assign(ko, waitlist); // 대기 신청 (CBT · OBT)
+import { cbtApply } from './ko/cbt-apply'; Object.assign(ko, cbtApply); // CBT 참여 신청
 import { publication } from './ko/publication'; Object.assign(ko, publication); // 공개 승인 (CBT · OBT)
 import { creatorV11 } from './ko/creator-v11'; Object.assign(ko, creatorV11); // 홍보 목적 · 설계 참고용 안내
 import { privacy } from './ko/privacy'; Object.assign(ko, privacy); // 개인정보 처리방침 · 만 14세 확인

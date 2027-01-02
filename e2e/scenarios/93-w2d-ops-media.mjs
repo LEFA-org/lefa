@@ -51,10 +51,10 @@ export default {
     const staff = await signIn('ops@lefa.local');
     const s = staff.q;
     await s.goto(`${base}/ops/reports`, { waitUntil: 'networkidle' });
-    await s.getByRole('navigation', { name: 'Ops' }).getByRole('link', { name: 'Media' }).click();
+    await s.getByRole('navigation', { name: 'Ops' }).getByRole('link', { name: 'Media Lab' }).click();
     await s.waitForURL((u) => u.pathname === '/ops/media');
     await s.getByRole('heading', { name: 'Media Lab', level: 2 }).waitFor({ timeout: 10000 });
-    expect(await s.getByRole('navigation', { name: 'Ops' }).getByRole('link', { name: 'Media' }).getAttribute('aria-current') === 'page', 'the Media tab is not marked current');
+    expect(await s.getByRole('navigation', { name: 'Ops' }).getByRole('link', { name: 'Media Lab' }).getAttribute('aria-current') === 'page', 'the Media tab is not marked current');
     await s.getByRole('searchbox', { name: 'Search @handle' }).fill(`@${handle}`);
     await s.getByRole('searchbox', { name: 'Search @handle' }).press('Enter');
     await s.waitForURL((u) => u.searchParams.get('q') === `@${handle}`);

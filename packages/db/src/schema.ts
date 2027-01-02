@@ -2050,6 +2050,48 @@ export const waitlistTokens = pgTable('waitlist_tokens', {
   check('waitlist_tokens_purpose_check', sql`${t.purpose} in (${oneOf(WAITLIST_TOKEN_PURPOSES)})`),
 ]);
 
+/** CBT 참여 신청 (0081): 테스터가 되고 싶다는 신청을 운영자가 승인한다. 메일당 한 행(email_hash 유니크). 승인하면 cbt_access에 메일 초대를 만들고 access_id로 잇는다.
+ *  OBT 알림 동의(waitlist_signups)와는 목적이 달라 표를 나눴다. 보관 기한이 지나거나 신청자가 철회하면 email · email_hash · note를 비운다 (expired · withdrawn) */
+export const CBT_APPLICATION_STATUSES = ['pending', 'approved', 'rejected', 'expired', 'withdrawn'] as const;
+export const cbtApplications = pgTable('cbt_applications', {
+  id: id(),
+  email: text('email'),
+  emailHash: text('email_hash'), // 정규화한 메일의 sha256 (waitlist_signups와 같은 방식)
+  creatorType: text('creator_type').$type<(typeof WAITLIST_CREATOR_TYPES)[number]>(),
+  note: text('note'), // 신청자가 적은 짧은 글 (선택)
+  status: text('status').$type<(typeof CBT_APPLICATION_STATUSES)[number]>().notNull().default('pending'),
+  consentVersion: text('consent_version').notNull(),
+  consentedAt: time('consented_at').notNull().defaultNow(),
+  entry: text('entry').$type<(typeof WAITLIST_ENTRIES)[number]>().notNull(),
+  locale: text('locale').$type<(typeof WAITLIST_LOCALES)[number]>().notNull().default('en'), // 신청 · 승인 · 거절 메일의 언어
+  source: text('source'),
+  medium: text('medium'),
+  campaign: text('campaign'),
+  content: text('content'),
+  createdAt: createdAt(),
+  expiresAt: time('expires_at').notNull(),
+  decidedBy: userRef('decided_by'),
+  decidedAt: time('decided_at'),
+  accessId: uuid('access_id').references(() => cbtAccess.id, { onDelete: 'set null' }),
+  receiptMailAt: time('receipt_mail_at'), // 접수 메일을 보낸 때 (보내지 못했으면 null)
+  decisionMailAt: time('decision_mail_at'), // 승인 · 거절 메일을 보낸 때
+}, (t) => [
+  uniqueIndex('cbt_applications_email_key').on(t.emailHash),
+  index('cbt_applications_status_idx').on(t.status, t.createdAt),
+  check('cbt_applications_type_check', sql`${t.creatorType} is null or ${t.creatorType} in (${oneOf(WAITLIST_CREATOR_TYPES)})`),
+  check('cbt_applications_status_check', sql`${t.status} in (${oneOf(CBT_APPLICATION_STATUSES)})`),
+  check('cbt_applications_entry_check', sql`${t.entry} in (${oneOf(WAITLIST_ENTRIES)})`),
+  check('cbt_applications_locale_check', sql`${t.locale} in (${oneOf(WAITLIST_LOCALES)})`),
+]);
+
+/** 신청 상태 확인 · 철회 링크. id는 토큰의 sha256 (원문은 메일에만). 만료 전에는 여러 번 열 수 있고, 철회하면 모두 지운다 */
+export const cbtApplicationTokens = pgTable('cbt_application_tokens', {
+  id: text('id').primaryKey(),
+  applicationId: uuid('application_id').notNull().references(() => cbtApplications.id, { onDelete: 'cascade' }),
+  expiresAt: time('expires_at').notNull(),
+  createdAt: createdAt(),
+}, (t) => [index('cbt_application_tokens_app_idx').on(t.applicationId)]);
+
 /** 대기자 메일 발송. 종류마다 캠페인 하나 */
 export const MAIL_CAMPAIGN_KINDS = ['obt_open'] as const;
 export const MAIL_CAMPAIGN_STATUSES = ['draft', 'sending', 'paused', 'done'] as const;

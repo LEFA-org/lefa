@@ -8,8 +8,8 @@ const LEGAL = ['/privacy', '/terms', '/copyright', '/licenses'];
 /** 작업 화면 — CBT의 main에서는 beta의 같은 경로로 */
 const WORK = ['/studio', '/library', '/settings', '/notifications', '/feedback', '/orders', '/checkout', '/get-parts', '/connect', '/welcome', '/collections', '/ops', '/login', '/signup', '/reset', '/verify-email', '/access'];
 const isWork = (p: string) => WORK.some((b) => under(p, b)) || /^\/projects\/[^/]+\/build(\/|$)/.test(p);
-/** CBT의 main에서 누구에게나 열리는 화면: 랜딩 · 대기 신청 · 승인된 작품 · 전시관 · 짧은 주소 · 법적 안내 */
-const onMain = (p: string) => p === '/' || LEGAL.includes(p) || /^\/(waitlist(\/(cancel|confirm))?|projects\/[^/]+|u\/[^/]+|(@|%40)[^/]+|r\/[^/]+)$/.test(p);
+/** CBT의 main에서 누구에게나 열리는 화면: 랜딩 · 대기 신청 · CBT 참여 신청(/apply · /apply/status) · 승인된 작품 · 전시관 · 짧은 주소 · 법적 안내 */
+const onMain = (p: string) => p === '/' || LEGAL.includes(p) || /^\/(waitlist(\/(cancel|confirm))?|apply(\/status)?|projects\/[^/]+|u\/[^/]+|(@|%40)[^/]+|r\/[^/]+)$/.test(p);
 /** CBT의 beta에서 로그인 없이 열리는 화면 */
 const onBetaAnon = (p: string) => p === '/signup' || p === '/account-deleted' || LEGAL.includes(p) || ['/login', '/reset', '/verify-email'].some((b) => under(p, b));
 /** 참여 권한이 없는 계정이 더 열 수 있는 화면 */

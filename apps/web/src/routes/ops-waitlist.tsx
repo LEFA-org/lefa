@@ -7,8 +7,10 @@ import { FilterChips, shortDate, StateTag, when } from '@/components/OpsBits';
 import { apiClientLoader } from '@/lib/api';
 import { title } from '@/lib/meta';
 import { useSearchParams } from '@/lib/navigation';
+import { Stat } from '@/components/ops/Bits';
 import { Button, Dialog, EmptyState, useToast } from '@/ui';
 import type { load } from '@api/loaders/ops-waitlist';
+import '@/styles/ops-pages.css';
 
 export const clientLoader = apiClientLoader<typeof load>('ops-waitlist');
 export { HydrateFallback } from '@/components/PageLoading';
@@ -77,16 +79,14 @@ function SignUps({ d }: { d: Data }) {
         <div className="lf-cm-filterchips" role="list">{periods.map(([href, label, key]) => (
           <Link key={key} role="listitem" href={href} className="lf-cm-fchip" aria-current={d.period === key ? 'page' : undefined}>{d.period === key && <Check size={14} aria-hidden />}{label}</Link>
         ))}</div>
-        <span className="lf-caption">Testers and staff excluded</span>
+        <span className="ops-meta">Testers and staff excluded</span>
       </div>
-      <dl className="lf-ops-kpis" style={{ margin: 0 }}>{kpis.map(([label, value, note]) => (
-        <div key={label} className="lf-panel"><dt className="lf-caption">{label}</dt><dd style={{ margin: 0 }}><b>{value}</b><div className="lf-caption">{note}</div></dd></div>
-      ))}</dl>
+      <section className="ops-panel" aria-label="Sign-up summary"><div className="ops-stats ops-stats--4">{kpis.map(([label, value, note]) => <Stat key={label} label={label} n={value} sub={note} />)}</div></section>
       <div className="lf-ops-two">
         <section className="lf-panel lf-stack" style={{ gap: 12 }} aria-labelledby="ops-source">
           <h2 id="ops-source" className="lf-h2">By source</h2>
           {d.channels.length ? (
-            <table className="lf-table lf-opsc" aria-labelledby="ops-source">
+            <table className="lf-table ops-tbl" aria-labelledby="ops-source">
               <thead><tr><th>Source</th><th>Content tag</th><th className="lf-num">Sessions</th><th className="lf-num">Sign-ups</th><th className="lf-num">Conversion</th></tr></thead>
               <tbody>{d.channels.map((c, i) => (
                 <tr key={i}>
@@ -134,15 +134,13 @@ function Sending({ d }: { d: Data }) {
       <div className="lf-row lf-row--between lf-row--wrap" style={{ gap: 12 }}>
         <FilterChips base="/ops/waitlist" tab={d.filter} chips={chips} keep={{ view: 'sending' }} />
         <div className="lf-ops-actions">
-          <span className="lf-caption">Campaign obt-open · {CAMPAIGN[d.campaign!.status] ?? d.campaign!.status}</span>
+          <span className="ops-meta">Campaign obt-open · {CAMPAIGN[d.campaign!.status] ?? d.campaign!.status}</span>
           <Button variant="primary" leadingIcon={<RefreshCw size={16} />} loading={pending} disabled={!count('failed')} onClick={() => retry()}>Retry {count('failed')} failed</Button>
         </div>
       </div>
-      <dl className="lf-ops-kpis" style={{ margin: 0 }}>{cards.map(([label, value, note]) => (
-        <div key={label} className="lf-panel"><dt className="lf-caption">{label}</dt><dd style={{ margin: 0 }}><b>{n(value)}</b><div className="lf-caption">{note}</div></dd></div>
-      ))}</dl>
+      <section className="ops-panel" aria-label="Delivery summary"><div className="ops-stats ops-stats--4">{cards.map(([label, value, note]) => <Stat key={label} label={label} n={n(value)} sub={note} tone={value && (label === 'Failed' || label === 'Unknown') ? (label === 'Failed' ? 'danger' : 'warning') : ''} />)}</div></section>
       {d.problems.length ? (
-        <div className="lf-panel lf-cm-flush lf-opsc-wrap"><table className="lf-table lf-opsc">
+        <div className="ops-panel ops-panel--flush"><div className="ops-tblwrap"><table className="lf-table ops-tbl">
           <thead><tr><th>Request ID</th><th>Result</th><th>What happened</th><th className="lf-num">Tries</th><th>Last try</th><th>Provider message</th><th><span className="lf-fnd-sr">Actions</span></th></tr></thead>
           <tbody>{d.problems.map((r) => {
             const id = `wl_${r.signupId.slice(0, 4)}`;
@@ -161,7 +159,7 @@ function Sending({ d }: { d: Data }) {
               </tr>
             );
           })}</tbody>
-        </table></div>
+        </table></div></div>
       ) : <EmptyState title={d.filter === 'attention' ? 'Nothing needs attention' : 'Nothing here'} />}
       <p className="lf-caption">Sign-up status is checked again right before each send. One email per sign-up and campaign.</p>
       {checking && <CheckDialog row={checking} onClose={() => setChecking(null)} />}

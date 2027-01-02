@@ -1,5 +1,5 @@
 import { useLoaderData } from 'react-router';
-import { EmptyState, NativeSelect, Tag } from 'ultima-ds';
+import { Avatar, EmptyState, NativeSelect, Tag } from 'ultima-ds';
 import { FeedbackStatusTag } from '@/components/feedback/Detail';
 import Link from '@/components/Link';
 import { OpsSearch } from '@/components/OpsBits';
@@ -43,19 +43,23 @@ export default function OpsFeedback() {
         {filters.user && <Link href={href({ user: '' })} className="lf-link">{t('From {name} — clear', { name: `@${filters.user}` })}</Link>}
       </div>
       {rows.length ? (
-        <div className="lf-panel lf-cm-flush lf-fnd-scroll"><table className="lf-table">
-          <thead><tr><th>{t('Feedback')}</th><th>{t('Sent by')}</th><th>{t('Feature')}</th><th>{t('Status')}</th><th>{t('Priority')}</th><th className="lf-num">{t('Updated')}</th></tr></thead>
-          <tbody>{rows.map((r) => (
-            <tr key={r.id}>
-              <td className="lf-fbk-cell"><Link href={`/ops/feedback/${r.id}`} className="lf-link">{r.title}</Link><span className="lf-caption">{r.receipt} · {t(typeLabel(r.type))}{r.userReplied ? ` · ${t('New reply')}` : ''}</span></td>
-              <td className="lf-nowrap">{r.handle ? <Link href={href({ user: r.handle })} className="lf-link">@{r.handle}</Link> : r.anonymous ? t('Not logged in') : r.name}</td>
-              <td className="lf-nowrap">{t(categoryLabel(r.category))}</td>
-              <td className="lf-nowrap"><FeedbackStatusTag s={r.status} /></td>
-              <td className="lf-nowrap">{r.priority === 'normal' ? <span className="lf-caption">{t(priorityLabel(r.priority))}</span> : <Tag color={r.priority === 'urgent' ? 'danger' : r.priority === 'high' ? 'warning' : 'neutral'}>{t(priorityLabel(r.priority))}</Tag>}</td>
-              <td className="lf-num lf-nowrap">{t.ago(r.updatedAt)}</td>
-            </tr>
-          ))}</tbody>
-        </table></div>
+        <ul className="ops-rows ops-rows--flush ops-card">{rows.map((r) => {
+          const who = r.handle ? `@${r.handle}` : r.anonymous ? t('Not logged in') : r.name;
+          return (
+            <li key={r.id} className="ops-row ops-row--sel ops-row--plain">
+              <Avatar name={r.name || r.handle || '?'} size="md" tone="neutral" />
+              <span className="ops-row__t">
+                <b><Link href={`/ops/feedback/${r.id}`} className="ops-rowlink">{r.title}</Link></b>
+                <span>{r.receipt} · {t(typeLabel(r.type))}{r.userReplied ? ` · ${t('New reply')}` : ''} · {r.handle ? <Link href={href({ user: r.handle })} className="lf-link">{who}</Link> : who} · {t(categoryLabel(r.category))}</span>
+              </span>
+              <span className="ops-row__r">
+                {r.priority === 'normal' ? <span className="ops-dim ops-nowrap">{t(priorityLabel(r.priority))}</span> : <Tag color={r.priority === 'urgent' ? 'danger' : r.priority === 'high' ? 'warning' : 'neutral'}>{t(priorityLabel(r.priority))}</Tag>}
+                <FeedbackStatusTag s={r.status} />
+                <span className="ops-dim ops-nowrap">{t.ago(r.updatedAt)}</span>
+              </span>
+            </li>
+          );
+        })}</ul>
       ) : <EmptyState title={t('Nothing here')} />}
     </div>
   );

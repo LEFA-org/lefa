@@ -32,6 +32,9 @@ export default [
   route('waitlist', 'routes/waitlist.tsx'),
   route('waitlist/cancel', 'routes/waitlist-cancel.tsx'),
   route('waitlist/confirm', 'routes/waitlist-confirm.tsx'),
+  // CBT 참여 신청 · 메일 링크의 상태 확인 · 철회: 같은 틀. CBT_APPLY_ENABLED가 꺼져 있으면 서버가 404
+  route('apply', 'routes/cbt-apply.tsx'),
+  route('apply/status', 'routes/cbt-apply-status.tsx'),
 
   // /: CBT · 닫힘의 main은 랜딩 한 장 (앱 내비게이션 없이), 그 밖에는 loader가 Explore로 보낸다
   index('routes/home.tsx'),
@@ -89,7 +92,9 @@ export default [
     route('get-parts/:id', 'routes/get-parts.tsx'),
     route('connect/litor', 'routes/connect-litor.tsx'),
     route('ops', 'routes/ops.tsx', [
-      index('routes/ops-index.tsx'),
+      index('routes/ops-index.tsx'), // Today
+      route('testers', 'routes/ops-testers.tsx'), // 테스터 목록 · 한 사람 요약 · Applied(CBT 신청)
+      route('inbox', 'routes/ops-inbox.tsx'), // 문의 + 피드백 통합
       route('reports', 'routes/ops-reports.tsx'),
       route('reports/:kind/:id', 'routes/ops-report.tsx'),
       route('applications', 'routes/ops-applications.tsx'),

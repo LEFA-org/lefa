@@ -15,9 +15,10 @@ import '@/styles/publication.css';
 
 /** 작업 화면 · API가 참여자 전용인 단계 (CBT · 설정 오류). 화면 모양만 정한다 — 권한은 서버가 본다 */
 export const useGated = () => { const { phase } = useRoot(); return phase === 'CBT' || phase === 'CLOSED'; };
-/** 앱 머리(검색 · Explore · Studio)를 빼는 때: 단계 게이트 중의 승인본 화면, 그리고 CBT의 main · 비참여자의 볼 수 없음 화면 */
+/** 앱 머리(검색 · Explore · Studio)를 빼는 때: 운영(Ops) 화면, 단계 게이트 중의 승인본 화면, 그리고 CBT의 main · 비참여자의 볼 수 없음 화면 */
 export function useBareChrome(missing = false): boolean {
   const { site, access } = useRoot(); const gated = useGated(); const matches = useMatches();
+  if (matches.some((m) => m.id === 'routes/ops')) return true; // 운영 화면은 자기 사이드바 틀을 그린다 (앱 머리 없음)
   if (!gated) return false;
   if (matches.some((m) => { const d = m.loaderData as object | undefined; return !!d && ('publication' in d || 'publicCreator' in d); })) return true;
   return missing && (site === 'main' || (access !== 'member' && access !== 'staff'));
