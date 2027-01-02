@@ -1,12 +1,13 @@
 // LDraw 부품 라이브러리 → 부품 카탈로그(이름 · BrickLink 번호 · 옮겨진 번호)와 색(이름 · RGB).
 // BrickLink 번호는 LDraw 파일의 `0 !KEYWORDS BrickLink 3070` 에서, 이름이 바뀐 부품은 `0 ~Moved to 3023b` 에서 읽는다.
+import { createHash } from 'node:crypto';
 import { open, readdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { put } from './storage';
+import { exists, put, readText } from './storage';
 
-import { CATALOG_KEY, type Catalog } from './catalog-schema';
-export { CATALOG_KEY, type Catalog };
+import { CATALOG_KEY, CATALOG_STAMP_KEY, type Catalog } from './catalog-schema';
+export { CATALOG_KEY, CATALOG_STAMP_KEY, type Catalog };
 
 export const ldrawDir = () => process.env.LDRAW_DIR ?? join(homedir(), 'ldraw');
 
@@ -33,8 +34,22 @@ export function parseColours(ldconfig: string): Record<string, [string, string]>
   return out;
 }
 
+const partFiles = async (dir: string) => (await readdir(join(dir, 'parts'))).filter((f) => f.toLowerCase().endsWith('.dat'));
+
+/** 라이브러리 지문: 부품 파일 이름들 + LDConfig. 새 판이 나오면 달라진다 */
+export async function libraryStamp(dir = ldrawDir()): Promise<string> {
+  const names = (await partFiles(dir)).sort().join('\n');
+  return createHash('sha256').update(names).update(await readFile(join(dir, 'LDConfig.ldr'))).digest('hex');
+}
+
+/** 저장소의 카탈로그가 없거나 다른 라이브러리로 만든 것인가 */
+export async function catalogStale(dir = ldrawDir()): Promise<boolean> {
+  if (await exists(CATALOG_KEY) === null || await exists(CATALOG_STAMP_KEY) === null) return true;
+  return await readText(CATALOG_STAMP_KEY) !== await libraryStamp(dir);
+}
+
 export async function buildCatalog(dir = ldrawDir()): Promise<Catalog> {
-  const files = (await readdir(join(dir, 'parts'))).filter((f) => f.toLowerCase().endsWith('.dat'));
+  const files = await partFiles(dir);
   const parts: Catalog['parts'] = {};
   for (let i = 0; i < files.length; i += 256) {
     await Promise.all(files.slice(i, i + 256).map(async (f) => {
@@ -49,5 +64,6 @@ export async function buildCatalog(dir = ldrawDir()): Promise<Catalog> {
 export async function writeCatalog(dir = ldrawDir()): Promise<{ parts: number; colors: number }> {
   const c = await buildCatalog(dir);
   await put(CATALOG_KEY, new TextEncoder().encode(JSON.stringify(c)));
+  await put(CATALOG_STAMP_KEY, new TextEncoder().encode(await libraryStamp(dir))); // 카탈로그 다음에: 중간에 멈추면 다시 만든다
   return { parts: Object.keys(c.parts).length, colors: Object.keys(c.colors).length };
 }

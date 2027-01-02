@@ -12,11 +12,13 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
     cargo build --release --locked -p litor_pack --bin litor-pack \
  && install -D target/release/litor-pack /out/litor-pack
 
-# 2) LDraw 부품 라이브러리 (scripts/deploy.sh 와 같은 출처). 변환에 필요한 parts · p · LDConfig만 남겨요 (models는 시드용이라 뺀다)
+# 2) LDraw 부품 라이브러리 (공식판. 배포할 때의 최신판이 실려요). 변환에 필요한 parts · p · LDConfig만 남겨요 (models는 시드용이라 뺀다)
 FROM --platform=linux/amd64 debian:bookworm-slim AS ldraw
 ARG LDRAW_URL=https://library.ldraw.org/library/updates/complete.zip
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip && rm -rf /var/lib/apt/lists/*
-RUN curl -fsSL -o /tmp/complete.zip "$LDRAW_URL" && unzip -q /tmp/complete.zip -d /tmp/x && test -f /tmp/x/ldraw/LDConfig.ldr \
+RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf /var/lib/apt/lists/*
+# RUN curl은 한 번 받은 파일이 캐시에 남아 옛 라이브러리가 계속 실려요. ADD는 빌드할 때마다 서버의 파일이 바뀌었는지 보고 다시 받아요
+ADD ${LDRAW_URL} /tmp/complete.zip
+RUN unzip -q /tmp/complete.zip -d /tmp/x && test -f /tmp/x/ldraw/LDConfig.ldr \
  && mkdir -p /out/ldraw && mv /tmp/x/ldraw/parts /tmp/x/ldraw/p /out/ldraw/ && cp /tmp/x/ldraw/LDConfig.ldr /tmp/x/ldraw/CAlicense.txt /out/ldraw/ && rm -rf /tmp/x /tmp/complete.zip
 
 # 3) Node 의존성 (워커 + API 코드가 쓰는 패키지만. 웹 · Ultima는 들어오지 않아요)

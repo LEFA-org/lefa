@@ -6,7 +6,7 @@
 import { createServer } from 'node:http';
 import { sql } from 'drizzle-orm';
 import { connect, type Db } from '@lefa/db';
-import { claim, CATALOG_KEY, exists, litorPackBin, writeCatalog } from '@lefa/pipeline';
+import { catalogStale, claim, litorPackBin, writeCatalog } from '@lefa/pipeline';
 import { runClaimed } from './run-job';
 import { sendNotificationMail } from './notify-mail';
 import { sweep } from './sweep';
@@ -65,8 +65,8 @@ function drain(): Promise<void> {
 const TASKS: Record<string, () => Promise<string | null>> = {
   mail: async () => { const n = await sendNotificationMail(db); return n ? `notification mail — ${n} sent` : null; },
   sweep: async () => { const r = await sweep(db); return r.requeued || r.removed ? `sweep — ${r.requeued} requeued, ${r.removed} folders removed` : null; },
-  /** LDraw 부품 카탈로그가 저장소에 없으면 이미지의 LDraw로 만든다 (API의 부품 화면이 읽는다) */
-  catalog: async () => { if (await exists(CATALOG_KEY) !== null) return null; const r = await writeCatalog(); return `catalog built — ${r.parts} parts, ${r.colors} colours`; },
+  /** LDraw 부품 카탈로그가 저장소에 없거나 옛 라이브러리로 만든 것이면 이미지의 LDraw로 만든다 (API의 부품 화면이 읽는다) */
+  catalog: async () => { if (!(await catalogStale())) return null; const r = await writeCatalog(); return `catalog built — ${r.parts} parts, ${r.colors} colours`; },
 };
 function runTask(name: string): void {
   const fn = TASKS[name]; if (!fn || running.has(name)) return;

@@ -45,7 +45,8 @@ docker build --platform linux/amd64 -t lefa-worker:local build-cf/worker-image
 - litor 위치는 `LITOR_DIR`(기본: 저장소 루트의 `litor` 링크). `target/`과 LDraw는 복사하지 않아요.
 - LDraw는 `scripts/deploy.sh`와 같은 곳(`library.ldraw.org/.../complete.zip`)에서 이미지를 빌드할 때 받아 `parts` · `p` · `LDConfig.ldr`만 남겨요(`LDRAW_URL`로 바꿔요).
 - 웹 · Ultima는 이미지에 들어가지 않아요(워커는 `apps/api/src`의 코드만 쓴다).
-- **부품 카탈로그**(`catalog/ldraw.json`)는 저장소(R2)에 있어야 부품 화면이 떠요. 컨테이너가 시작하면서 없을 때만 이미지의 LDraw로 만들어 올려요(`POST /tick {"tasks":["catalog"]}`로 다시도 가능). LDraw를 바꿔 끼우면 `pnpm parts:catalog`와 같은 일이에요: 저장소 키를 지우고 `catalog`를 시키세요.
+- **부품 카탈로그**(`catalog/ldraw.json`)는 저장소(R2)에 있어야 부품 화면이 떠요. 컨테이너가 시작하면서, 카탈로그가 없거나 지금 이미지의 LDraw와 다른 라이브러리로 만든 것이면(`catalog/ldraw.stamp`로 비교) 다시 만들어 올려요.
+- **새 부품 반영:** 작업 워커를 다시 배포하면 돼요. 빌드할 때 LDraw 공식판이 바뀌었으면 다시 받고, 컨테이너가 깨어나면서 카탈로그도 새로 만들어요. 한 달에 한 번쯤이면 충분해요. `.io` 파일의 Studio 전용 새 부품은 파일에 든 모양으로 바로 보여요.
 
 ## 로컬에서 확인
 ```bash
